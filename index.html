@@ -1,0 +1,3041 @@
+<!DOCTYPE html>
+<!-- 
+ -->
+<html lang="en" class="h-full bg-gray-100">
+
+<head>
+    <meta charset="UTF-8">
+    <!-- Viewport meta tag is essential for responsive design -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PharmaSys - Pharmacy Management</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                },
+            },
+        };
+    </script>
+
+    <style>
+        .page { display: none; }
+        .page.active { display: block; }
+        .nav-link { @apply flex items-center px-3 py-2 text-gray-700 rounded-lg hover:bg-gray-200; }
+        .nav-link.active { @apply bg-blue-600 text-white font-semibold shadow; }
+        .nav-link .icon { @apply w-5 h-5 mr-3; }
+        
+        /* MODAL POSITIONING CHANGE:
+          - Reverted 'items-start' to 'items-center'
+          - Removed 'pt-16 sm:pt-20'
+          - This moves modals back to the vertical center of the viewport as requested.
+        */
+        .modal-backdrop { @apply fixed inset-0 bg-black bg-opacity-50 z-40 flex items-center justify-center p-4; }
+        
+        /* Make modals responsive: full-width on small screens, max-width on larger */
+        .modal { @apply bg-white rounded-lg shadow-xl w-full p-6 z-50 overflow-y-auto max-h-full; }
+        .modal-sm { @apply max-w-sm; }
+        .modal-lg { @apply max-w-3xl; }
+        .modal-xl { @apply max-w-5xl; }
+        
+        #message-box { @apply fixed top-5 right-5 z-[100] p-4 rounded-lg shadow-md text-white max-w-sm; transform: translateX(200%); transition: transform 0.3s ease-in-out; }
+        #message-box.show { transform: translateX(0); }
+        main { overflow-y: auto; }
+        /* Prevent number input spinners */
+        input[type='number']::-webkit-inner-spin-button,
+        input[type='number']::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type='number'] {
+            -moz-appearance: textfield;
+        }
+
+        /* Responsive sidebar styles */
+        #sidebar {
+            transition: transform 0.3s ease-in-out;
+        }
+        #sidebar.open {
+            transform: translateX(0);
+        }
+        
+        /* Language button styles */
+        .lang-btn { @apply bg-gray-200 text-gray-700 hover:bg-gray-300; }
+        .lang-btn.active { @apply bg-blue-600 text-white hover:bg-blue-700; }
+    </style>
+</head>
+
+<body class="h-full antialiased text-gray-800">
+
+    <!-- Message Box -->
+    <div id="message-box"></div>
+
+    <!-- Login Wrapper (no changes needed, already centered) -->
+    <div id="login-wrapper" class="flex items-center justify-center min-h-full w-full bg-gray-100 p-4">
+        <div class="w-full max-w-md p-8 space-y-6 bg-white rounded-lg shadow-xl">
+            <h1 class="text-3xl font-bold text-center text-blue-600">PharmaSys</h1>
+            <h2 class="text-xl font-semibold text-center text-gray-700">Admin Login</h2>
+            <form id="login-form" class="space-y-6">
+                <div>
+                    <label for="login-email" class="block text-sm font-medium text-gray-700">Email Address</label>
+                    <input type="email" id="login-email" required class="mt-1 block w-full p-3 border border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                <div>
+                    <label for="login-password" class="block text-sm font-medium text-gray-700">Password</label>
+                    <input type="password" id="login-password" required class="mt-1 block w-full p-3 border border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                <button type="submit" class="w-full py-3 px-4 bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+                    Sign In
+                </button>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Sidebar Overlay (for mobile) -->
+    <div id="sidebar-overlay" class="fixed inset-0 bg-black bg-opacity-50 z-20 hidden md:hidden"></div>
+
+    <!-- App Wrapper (hidden by default) -->
+    <div id="app-wrapper" class="h-full flex hidden">
+
+        <!-- 
+          Sidebar Navigation 
+          - `fixed` on mobile, `relative` on desktop
+          - Hidden off-screen by default on mobile (`-translate-x-full`)
+          - `md:translate-x-0` makes it visible on desktop
+          - `z-30` to appear above content but below modals
+        -->
+        <aside id="sidebar" class="w-64 flex-shrink-0 bg-white shadow-md overflow-y-auto fixed inset-y-0 left-0 z-30 transform -translate-x-full md:relative md:translate-x-0">
+            <!-- Mobile Header for Sidebar (e.g., Close button) -->
+            <div class="flex justify-between items-center p-6 md:hidden">
+                <h1 class="text-2xl font-bold text-blue-600">PharmaSys</h1>
+                <button id="sidebar-close-btn" class="text-gray-500 hover:text-gray-800">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <!-- Desktop Header for Sidebar -->
+            <div class="p-6 hidden md:block">
+                <h1 class="text-2xl font-bold text-blue-600">PharmaSys</h1>
+                <p class="text-sm text-gray-500 break-words" id="user-email-display">Welcome, Admin</p>
+                <p class="text-xs text-gray-400 mt-2 break-words" id="user-id-display"></p>
+            </div>
+            
+            <nav class="px-4">
+                <a href="#dashboard" class="nav-link active" data-page="dashboard">
+                    <svg class="icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                    Dashboard
+                </a>
+                <a href="#pos" class="nav-link" data-page="pos">
+                    <svg class="icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/></svg>
+                    Point of Sale (POS)
+                </a>
+                <a href="#inventory" class="nav-link" data-page="inventory">
+                    <svg class="icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+                    Inventory
+                </a>
+                <a href="#customers" class="nav-link" data-page="customers">
+                    <svg class="icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    Customers
+                </a>
+                <a href="#suppliers" class="nav-link" data-page="suppliers">
+                    <svg class="icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18H3c0-2.2 1.8-4 4-4h10c2.2 0 4 1.8 4 4h-2"/><path d="M5 14H3c0-2.2 1.8-4 4-4h10c2.2 0 4 1.8 4 4h-2"/><path d="M19 6H5a2 2 0 0 0-2 2v2c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2Z"/><path d="M17 18v-2"/><path d="M7 18v-2"/></svg>
+                    Suppliers
+                </a>
+                <a href="#purchases" class="nav-link" data-page="purchases">
+                    <svg class="icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                    Purchases
+                </a>
+                <a href="#sales" class="nav-link" data-page="sales">
+                    <svg class="icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/><line x1="10" x2="8" y1="9" y2="9"/></svg>
+                    Sales Movement
+                </a>
+                <a href="#financials" class="nav-link" data-page="financials">
+                    <svg class="icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                    Financials
+                </a>
+                <a href="#settings" class="nav-link" data-page="settings">
+                    <svg class="icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 0 2l-.15.08a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.1a2 2 0 0 1 0-2l.15-.08a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+                    Settings
+                </a>
+                
+                <a href="#" id="logout-btn" class="nav-link mt-8 text-red-600 hover:bg-red-100">
+                    <svg class="icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+                    Logout
+                </a>
+            </nav>
+        </aside>
+
+        <!-- Main Content Area Wrapper -->
+        <div class="flex-1 flex flex-col h-full">
+            
+            <!-- Mobile Header -->
+            <header class="bg-white shadow-md md:hidden fixed top-0 left-0 right-0 z-10">
+                <div class="flex justify-between items-center p-4 h-16">
+                    <button id="mobile-menu-btn" class="text-gray-600 hover:text-gray-900">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
+                    </button>
+                    <h1 class="text-xl font-bold text-blue-600">PharmaSys</h1>
+                    <!-- Placeholder for right-side icon if needed -->
+                    <div class="w-6"></div> 
+                </div>
+            </header>
+
+            <!-- 
+              Main Content Area 
+              - `pt-16` on mobile to add padding for the fixed header
+              - `md:pt-0` to remove padding on desktop
+            -->
+            <main class="flex-1 h-full overflow-y-auto bg-gray-100 p-4 pt-20 md:pt-8 md:p-8">
+                
+                <!-- Page: Dashboard -->
+                <div id="dashboard" class="page active">
+                    <h2 class="text-3xl font-bold mb-6">Dashboard</h2>
+                    <!-- Grid is already responsive -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+                        <div class="bg-white p-6 rounded-lg shadow-lg">
+                            <h3 class="text-sm font-medium text-gray-500">Total Inventory Items</h3>
+                            <p class="text-3xl font-bold text-blue-600" id="stat-total-items">0</p>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-lg">
+                            <h3 class="text-sm font-medium text-gray-500">Items Low on Stock</h3>
+                            <p class="text-3xl font-bold text-yellow-600" id="stat-low-stock">0</p>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-lg">
+                            <h3 class="text-sm font-medium text-gray-500">Items Expiring Soon</h3>
+                            <p class="text-3xl font-bold text-orange-600" id="stat-expiring-soon">0</p>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-lg">
+                            <h3 class="text-sm font-medium text-gray-500">Total Suppliers</h3>
+                            <p class="text-3xl font-bold text-indigo-600" id="stat-total-suppliers">0</p>
+                        </div>
+                    </div>
+                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-white p-6 rounded-lg shadow-lg">
+                            <h3 class="text-lg font-semibold mb-4 text-orange-600">Expiring Soon (Next 30 Days)</h3>
+                            <div class="h-64 overflow-y-auto" id="dashboard-expiring-list"></div>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-lg">
+                            <h3 class="text-lg font-semibold mb-4 text-yellow-600">Low Stock Items (&lt; 10 units)</h3>
+                            <div class="h-64 overflow-y-auto" id="dashboard-low-stock-list"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Page: Point of Sale (POS) -->
+                <div id="pos" class="page">
+                    <h2 class="text-3xl font-bold mb-6">Point of Sale</h2>
+                    <!-- Grid is already responsive -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-2 bg-white p-6 rounded-lg shadow-lg">
+                            <h3 class="text-lg font-semibold mb-4">Create Sale</h3>
+                            <!-- Grid is already responsive -->
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                                <div>
+                                    <label for="pos-search-item" class="block text-sm font-medium text-gray-700 mb-1">Search Item / Scan Barcode</label>
+                                    <input type="text" id="pos-search-item" class="w-full p-2 border border-gray-300 rounded-lg" placeholder="Start typing item name or scan barcode...">
+                                    <div id="pos-search-results" class="max-h-60 overflow-y-auto border border-gray-300 rounded-lg mt-1"></div>
+                                </div>
+                                <div>
+                                    <label for="pos-search-customer" class="block text-sm font-medium text-gray-700 mb-1">Search Customer (Optional)</label>
+                                    <input type="text" id="pos-search-customer" class="w-full p-2 border border-gray-300 rounded-lg" placeholder="Start typing customer name...">
+                                    <div id="pos-customer-results" class="max-h-60 overflow-y-auto border border-gray-300 rounded-lg mt-1"></div>
+                                    <div id="pos-selected-customer" class="mt-2"></div>
+                                </div>
+                            </div>
+                            
+                            <h4 class="text-md font-semibold mb-2">Sale Cart</h4>
+                            <!-- Add overflow-x-auto for small screens -->
+                            <div class="h-96 overflow-auto border rounded-lg p-2">
+                                <table class="min-w-full divide-y divide-gray-200">
+                                    <thead class="bg-gray-50">
+                                        <tr>
+                                            <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Item</th>
+                                            <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Qty</th>
+                                            <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Price</th>
+                                            <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total</th>
+                                            <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="pos-cart-body" class="bg-white divide-y divide-gray-200">
+                                        <tr><td colspan="5" class="p-4 text-center text-gray-500">Cart is empty</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-lg">
+                            <h3 class="text-lg font-semibold mb-4">Payment</h3>
+                            
+                            <div class="space-y-4">
+                                <div class="flex justify-between text-xl font-bold text-green-600">
+                                    <span>Total (USD):</span>
+                                    <span id="pos-total-usd">$0.00</span>
+                                </div>
+                                <div class="flex justify-between text-xl font-bold text-blue-600">
+                                    <span>Total (LBP):</span>
+                                    <span id="pos-total-lbp">LBP 0</span>
+                                </div>
+                            </div>
+                            
+                            <div class="mt-6 border-t pt-4">
+                                <div class="flex justify-between items-center mb-2">
+                                    <label for="pos-payment-currency" class="block text-sm font-medium text-gray-700">Payment Currency</label>
+                                    <select id="pos-payment-currency" class="p-2 border border-gray-300 rounded-lg">
+                                        <option value="USD">USD</option>
+                                        <option value="LBP">LBP</option>
+                                    </select>
+                                </div>
+                                <div class="flex justify-between items-center mb-2">
+                                    <label for="pos-payment-type" class="block text-sm font-medium text-gray-700">Payment Type</label>
+                                    <select id="pos-payment-type" class="p-2 border border-gray-300 rounded-lg">
+                                        <option value="cash">Cash</option>
+                                        <option value="card">Card</option>
+                                        <option value="credit">On Account (Customer)</option>
+                                    </select>
+                                </div>
+                                
+                                <div class="mt-4 p-4 bg-gray-100 rounded-lg">
+                                    <div class="flex justify-between text-2xl font-bold text-black">
+                                        <span>Amount Due:</span>
+                                        <span id="pos-final-total">$0.00</span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <button id="pos-complete-sale" class="mt-6 w-full bg-green-600 text-white p-3 rounded-lg font-semibold hover:bg-green-700 shadow-lg" disabled>
+                                Complete Sale
+                            </button>
+                            <button id="pos-clear-cart" class="mt-2 w-full bg-red-500 text-white p-2 rounded-lg font-semibold hover:bg-red-600">
+                                Clear Cart
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Page: Inventory -->
+                <div id="inventory" class="page">
+                    <!-- Flex wrap for small screens -->
+                    <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+                        <h2 class="text-3xl font-bold">Inventory</h2>
+                        <button id="add-inventory-item-btn" class="bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-blue-700 shadow-lg flex items-center w-full sm:w-auto">
+                            <svg class="icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            <span class="ml-2">Add New Item</span>
+                        </button>
+                    </div>
+                    <div class="bg-white p-4 md:p-6 rounded-lg shadow-lg">
+                        <input type="text" id="inventory-search" class="w-full p-2 border border-gray-300 rounded-lg mb-4" placeholder="Search inventory by name, barcode, or supplier...">
+                        <!-- overflow-x-auto is essential for tables on mobile -->
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Item Name</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Category</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Supplier</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Stock</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Unit Price</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="inventory-table-body" class="bg-white divide-y divide-gray-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Page: Customers -->
+                <div id="customers" class="page">
+                    <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+                        <h2 class="text-3xl font-bold">Customers</h2>
+                        <button id="add-customer-btn" class="bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-blue-700 shadow-lg flex items-center w-full sm:w-auto">
+                            <svg class="icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            <span class="ml-2">Add New Customer</span>
+                        </button>
+                    </div>
+                    <div class="bg-white p-4 md:p-6 rounded-lg shadow-lg">
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Customer Name</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phone</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Balance (USD)</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Balance (LBP)</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="customers-table-body" class="bg-white divide-y divide-gray-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Page: Suppliers -->
+                <div id="suppliers" class="page">
+                    <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+                        <h2 class="text-3xl font-bold">Suppliers</h2>
+                        <button id="add-supplier-btn" class="bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-blue-700 shadow-lg flex items-center w-full sm:w-auto">
+                            <svg class="icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            <span class="ml-2">Add New Supplier</span>
+                        </button>
+                    </div>
+                    <div class="bg-white p-4 md:p-6 rounded-lg shadow-lg">
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Supplier Name</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact Person</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phone</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Balance (USD)</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Balance (LBP)</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="suppliers-table-body" class="bg-white divide-y divide-gray-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Page: Purchases -->
+                <div id="purchases" class="page">
+                    <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+                        <h2 class="text-3xl font-bold">Purchase Orders</h2>
+                        <button id="add-purchase-btn" class="bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-blue-700 shadow-lg flex items-center w-full sm:w-auto">
+                            <svg class="icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            <span class="ml-2">New Purchase Order</span>
+                        </button>
+                    </div>
+                    <div class="bg-white p-4 md:p-6 rounded-lg shadow-lg">
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">PO Number</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Supplier</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Cost (USD)</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Cost (LBP)</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="purchases-table-body" class="bg-white divide-y divide-gray-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Page: Sales Movement -->
+                <div id="sales" class="page">
+                    <h2 class="text-3xl font-bold mb-6">Sales Movement</h2>
+                    <div class="bg-white p-4 md:p-6 rounded-lg shadow-lg">
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Sale ID</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total (USD)</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total (LBP)</th>
+                                        <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Payment</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="sales-table-body" class="bg-white divide-y divide-gray-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Page: Financials -->
+                <div id="financials" class="page">
+                    <h2 class="text-3xl font-bold mb-6">Financials</h2>
+                    <!-- Grid is already responsive -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="bg-white p-6 rounded-lg shadow-lg">
+                            <h3 class="text-lg font-semibold mb-4">Record Transaction</h3>
+                            <form id="payment-form" class="mb-6 border-b pb-6">
+                                <h4 class="text-md font-semibold mb-2 text-red-600">Record Payment to Supplier</h4>
+                                <div class="space-y-3">
+                                    <div>
+                                        <label for="payment-supplier" class="block text-sm font-medium text-gray-700">Supplier*</label>
+                                        <select id="payment-supplier" class="mt-1 w-full p-2 border border-gray-300 rounded-lg" required></select>
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <!-- MODIFICATION: Added span for currency label -->
+                                            <label for="payment-amount" class="block text-sm font-medium text-gray-700">Amount* (<span id="payment-currency-label">USD</span>)</label>
+                                            <input type="number" id="payment-amount" class="mt-1 w-full p-2 border border-gray-300 rounded-lg" required>
+                                        </div>
+                                        <div>
+                                            <label for="payment-currency" class="block text-sm font-medium text-gray-700">Currency*</label>
+                                            <select id="payment-currency" class="mt-1 w-full p-2 border border-gray-300 rounded-lg" required>
+                                                <option value="USD">USD</option>
+                                                <option value="LBP">LBP</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <button type="submit" class="w-full bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700">Record Payment</button>
+                                </div>
+                            </form>
+                            <form id="receipt-form">
+                                <h4 class="text-md font-semibold mb-2 text-green-600">Record Receipt from Customer</h4>
+                                <div class="space-y-3">
+                                    <div>
+                                        <label for="receipt-customer" class="block text-sm font-medium text-gray-700">Customer*</label>
+                                        <select id="receipt-customer" class="mt-1 w-full p-2 border border-gray-300 rounded-lg" required></select>
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <!-- MODIFICATION: Added span for currency label -->
+                                            <label for="receipt-amount" class="block text-sm font-medium text-gray-700">Amount* (<span id="receipt-currency-label">USD</span>)</label>
+                                            <input type="number" id="receipt-amount" class="mt-1 w-full p-2 border border-gray-300 rounded-lg" required>
+                                        </div>
+                                        <div>
+                                            <label for="receipt-currency" class="block text-sm font-medium text-gray-700">Currency*</label>
+                                            <select id="receipt-currency" class="mt-1 w-full p-2 border border-gray-300 rounded-lg" required>
+                                                <option value="USD">USD</option>
+                                                <option value="LBP">LBP</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <button type="submit" class="w-full bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700">Record Receipt</button>
+                                </div>
+                            </form>
+                        </div>
+                        
+                        <div class="bg-white p-6 rounded-lg shadow-lg">
+                            <h3 class="text-lg font-semibold mb-4">Cash Statement of Account</h3>
+                            <!-- Add overflow-x-auto for small screens -->
+                            <div class="h-96 overflow-auto">
+                                <table class="min-w-full divide-y divide-gray-200">
+                                    <thead class="bg-gray-50">
+                                        <tr>
+                                            <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                                            <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Description</th>
+                                            <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="cash-statement-body" class="bg-white divide-y divide-gray-200"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Page: Settings -->
+                <div id="settings" class="page">
+                    <h2 class="text-3xl font-bold mb-6">Settings</h2>
+                    <!-- Grid is already responsive -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Currency Settings -->
+                        <div class="bg-white p-6 rounded-lg shadow-lg">
+                            <h3 class="text-lg font-semibold mb-4">Currency Settings</h3>
+                            <form id="currency-form">
+                                <label for="exchange-rate" class="block text-sm font-medium text-gray-700">Exchange Rate (1 USD = LBP)</label>
+                                <!-- MODIFICATION: Set step to "any" to allow large LBP numbers -->
+                                <input type="number" step="any" min="0" id="exchange-rate" class="mt-1 w-full p-2 border border-gray-300 rounded-lg" placeholder="e.g., 90000">
+                                <button type="submit" class="mt-4 w-full bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Save Rate</button>
+                            </form>
+                        </div>
+                        
+                        <!-- Manage Categories -->
+                        <div class="bg-white p-6 rounded-lg shadow-lg">
+                            <h3 class="text-lg font-semibold mb-4">Manage Categories</h3>
+                            <!-- Make form stack on small screens -->
+                            <form id="category-form" class="flex flex-col sm:flex-row gap-2 mb-4">
+                                <input type="text" id="category-name" class="flex-1 p-2 border border-gray-300 rounded-lg" placeholder="New category name" required>
+                                <select id="category-currency" class="p-2 border border-gray-300 rounded-lg" required>
+                                    <option value="">Currency</option>
+                                    <option value="USD">USD</option>
+                                    <option value="LBP">LBP</option>
+                                </select>
+                                <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Add</button>
+                            </form>
+                            <h4 class="text-md font-semibold mb-2 text-gray-600">Existing Categories</h4>
+                            <div id="categories-list" class="h-40 overflow-y-auto border rounded-lg p-2">
+                                <!-- Categories will be rendered here by JS -->
+                            </div>
+                        </div>
+                        
+                        <!-- Data Import -->
+                        <div class="bg-white p-6 rounded-lg shadow-lg">
+                            <h3 class="text-lg font-semibold mb-4">Data Import</h3>
+                            <form id="import-form">
+                                <label for="csv-file" class="block text-sm font-medium text-gray-700">Import Inventory (CSV)</label>
+                                <input type="file" id="csv-file" accept=".csv" class="mt-1 w-full text-sm text-gray-500
+                                    file:mr-4 file:py-2 file:px-4
+                                    file:rounded-full file:border-0
+                                    file:text-sm file:font-semibold
+                                    file:bg-blue-50 file:text-blue-700
+                                    hover:file:bg-blue-100">
+                                <button type="submit" class="mt-4 w-full bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700">Import CSV</button>
+                                <p class="text-xs text-gray-500 mt-2">CSV format: `name,barcode,category,supplierName,manufacturer,countryOfOrigin,mohCode,quantity,cost,price,expiryDate(YYYY-MM-DD)`</p>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+            </main>
+        </div> <!-- End Main Content Wrapper -->
+    </div> <!-- End App Wrapper -->
+
+    <!-- Modal: Add/Edit Inventory Item -->
+    <div id="inventory-modal" class="modal-backdrop hidden">
+        <div class="modal modal-lg">
+            <h3 class="text-xl font-semibold mb-4" id="inventory-modal-title">Add New Inventory Item</h3>
+            <form id="inventory-form">
+                <input type="hidden" id="inventory-id">
+                <!-- Grid is already responsive -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <!-- Item Details -->
+                    <div class="md:col-span-2 space-y-4 p-4 border rounded-lg">
+                        <h4 class="text-md font-semibold text-gray-700 border-b pb-2">Item Details</h4>
+                        <div>
+                            <label for="item-name" class="block text-sm font-medium text-gray-700">Item Name*</label>
+                            <input type="text" id="item-name" class="mt-1 w-full p-2 border border-gray-300 rounded-lg" required>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label for="item-category" class="block text-sm font-medium text-gray-700">Category*</label>
+                                <select id="item-category" class="mt-1 w-full p-2 border border-gray-300 rounded-lg" required>
+                                    <option value="">Select Category</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="item-supplier" class="block text-sm font-medium text-gray-700">Supplier*</label>
+                                <select id="item-supplier" class="mt-1 w-full p-2 border border-gray-300 rounded-lg" required></select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                             <div>
+                                <label for="item-barcode" class="block text-sm font-medium text-gray-700">Barcode</label>
+                                <input type="text" id="item-barcode" class="mt-1 w-full p-2 border border-gray-300 rounded-lg">
+                            </div>
+                            <div>
+                                <label for="item-manufacturer" class="block text-sm font-medium text-gray-700">Manufacturer</label>
+                                <input type="text" id="item-manufacturer" class="mt-1 w-full p-2 border border-gray-300 rounded-lg">
+                            </div>
+                        </div>
+                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label for="item-country" class="block text-sm font-medium text-gray-700">Country of Origin</label>
+                                <select id="item-country" class="mt-1 w-full p-2 border border-gray-300 rounded-lg">
+                                    <option value="">Select Country</option>
+                                    <!-- Countries will be populated by JS -->
+                                </select>
+                            </div>
+                            <div>
+                                <label for="item-moh" class="block text-sm font-medium text-gray-700">MOH Code</label>
+                                <input type="text" id="item-moh" class="mt-1 w-full p-2 border border-gray-300 rounded-lg">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Initial Batch Details -->
+                    <div class="space-y-4 p-4 border rounded-lg bg-gray-50" id="initial-batch-section">
+                        <h4 class="text-md font-semibold text-gray-700 border-b pb-2">Initial Batch Details</h4>
+                        <div>
+                            <label for="item-qty" class="block text-sm font-medium text-gray-700">Stock Quantity*</label>
+                            <input type="number" id="item-qty" class="mt-1 w-full p-2 border border-gray-300 rounded-lg" required>
+                        </div>
+                        <div>
+                            <label for="item-cost" class="block text-sm font-medium text-gray-700">Unit Cost* (<span id="item-cost-currency">...</span>)</label>
+                            <input type="number" step="0.01" id="item-cost" class="mt-1 w-full p-2 border border-gray-300 rounded-lg" required>
+                        </div>
+                        <div>
+                            <label for="item-price" class="block text-sm font-medium text-gray-700">Unit Price* (<span id="item-price-currency">...</span>)</label>
+                            <input type="number" step="0.01" id="item-price" class="mt-1 w-full p-2 border border-gray-300 rounded-lg" required>
+                        </div>
+                         <div>
+                            <label for="item-expiry" class="block text-sm font-medium text-gray-700">Expiry Date*</label>
+                            <input type="date" id="item-expiry" class="mt-1 w-full p-2 border border-gray-300 rounded-lg" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-6 flex justify-end space-x-3">
+                    <button type="button" class="modal-close-btn bg-gray-300 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-400">Cancel</button>
+                    <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700" id="inventory-submit-btn">Add Item</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Add/Edit Supplier -->
+    <div id="supplier-modal" class="modal-backdrop hidden">
+        <div class="modal modal-sm">
+            <h3 class="text-xl font-semibold mb-4" id="supplier-modal-title">Add New Supplier</h3>
+            <form id="supplier-form">
+                <input type="hidden" id="supplier-id">
+                <input type="hidden" id="supplier-source" value=""> 
+                <div class="space-y-4">
+                    <div>
+                        <label for="supplier-name" class="block text-sm font-medium text-gray-700">Supplier Name*</label>
+                        <input type="text" id="supplier-name" class="mt-1 w-full p-2 border border-gray-300 rounded-lg" required>
+                    </div>
+                    <div>
+                        <label for="supplier-contact-person" class="block text-sm font-medium text-gray-700">Contact Person</label>
+                        <input type="text" id="supplier-contact-person" class="mt-1 w-full p-2 border border-gray-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label for="supplier-phone" class="block text-sm font-medium text-gray-700">Phone*</label>
+                        <input type="tel" id="supplier-phone" class="mt-1 w-full p-2 border border-gray-300 rounded-lg" required>
+                    </div>
+                    <div>
+                        <label for="supplier-email" class="block text-sm font-medium text-gray-700">Email</label>
+                        <input type="email" id="supplier-email" class="mt-1 w-full p-2 border border-gray-300 rounded-lg">
+                    </div>
+                </div>
+                <div class="mt-6 flex justify-end space-x-3">
+                    <button type="button" class="modal-close-btn bg-gray-300 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-400">Cancel</button>
+                    <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700" id="supplier-submit-btn">Add Supplier</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Modal: Add/Edit Customer -->
+    <div id="customer-modal" class="modal-backdrop hidden">
+        <div class="modal modal-sm">
+            <h3 class="text-xl font-semibold mb-4" id="customer-modal-title">Add New Customer</h3>
+            <form id="customer-form">
+                <input type="hidden" id="customer-id">
+                <div class="space-y-4">
+                    <div>
+                        <label for="customer-name" class="block text-sm font-medium text-gray-700">Customer Name*</label>
+                        <input type="text" id="customer-name" class="mt-1 w-full p-2 border border-gray-300 rounded-lg" required>
+                    </div>
+                    <div>
+                        <label for="customer-phone" class="block text-sm font-medium text-gray-700">Phone*</label>
+                        <input type="tel" id="customer-phone" class="mt-1 w-full p-2 border border-gray-300 rounded-lg" required>
+                    </div>
+                    <div>
+                        <label for="customer-email" class="block text-sm font-medium text-gray-700">Email</label>
+                        <input type="email" id="customer-email" class="mt-1 w-full p-2 border border-gray-300 rounded-lg">
+                    </div>
+                </div>
+                <div class="mt-6 flex justify-end space-x-3">
+                    <button type="button" class="modal-close-btn bg-gray-300 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-400">Cancel</button>
+                    <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700" id="customer-submit-btn">Add Customer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Modal: Add Purchase Order -->
+    <div id="add-purchase-modal" class="modal-backdrop hidden">
+        <div class="modal modal-xl">
+            <h3 class="text-xl font-semibold mb-4">New Purchase Order</h3>
+            <form id="add-purchase-form">
+                <!-- Grid stacks on mobile -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label for="po-supplier" class="block text-sm font-medium text-gray-700">Supplier*</label>
+                        <select id="po-supplier" class="mt-1 w-full p-2 border border-gray-300 rounded-lg" required></select>
+                    </div>
+                    <div>
+                        <label for="po-date" class="block text-sm font-medium text-gray-700">Date*</label>
+                        <input type="date" id="po-date" class="mt-1 w-full p-2 border border-gray-300 rounded-lg" required>
+                    </div>
+                </div>
+                <h4 class="text-md font-semibold mb-2">Add Items to PO</h4>
+                <!-- Flex stacks on mobile -->
+                <div class="flex flex-col md:flex-row gap-4 mb-4 p-2 border rounded-lg">
+                    <div class="flex-1">
+                        <label for="po-item-search" class="block text-sm font-medium text-gray-700">Search Item</label>
+                        <input type="text" id="po-item-search" class="w-full p-2 border border-gray-300 rounded-lg" placeholder="Start typing item name or scan barcode...">
+                        <div id="po-item-results" class="max-h-40 overflow-y-auto border border-gray-300 rounded-lg mt-1"></div>
+                    </div>
+                </div>
+                <h4 class="text-md font-semibold mb-2">Order Items</h4>
+                <!-- overflow-x-auto for table -->
+                <div class="h-60 overflow-auto border rounded-lg p-2">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="p-2 text-left text-xs font-medium text-gray-500 uppercase">Item</th>
+                                <th class="p-2 text-left text-xs font-medium text-gray-500 uppercase">Qty</th>
+                                <th class="p-2 text-left text-xs font-medium text-gray-500 uppercase">Cost/Unit</th>
+                                <th class="p-2 text-left text-xs font-medium text-gray-500 uppercase">Expiry Date</th>
+                                <th class="p-2 text-left text-xs font-medium text-gray-500 uppercase">Total</th>
+                                <th class="p-2"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="po-cart-body" class="bg-white divide-y divide-gray-200">
+                            <tr><td colspan="6" class="p-4 text-center text-gray-500">Add items from search</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="text-right font-bold text-xl mt-4">
+                    PO Total (USD): <span id="po-total-usd">$0.00</span><br>
+                    PO Total (LBP): <span id="po-total-lbp">LBP 0</span>
+                </div>
+                
+                <div class="mt-6 flex justify-end space-x-3">
+                    <button type="button" class="modal-close-btn bg-gray-300 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-400">Cancel</button>
+                    <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Save Purchase Order</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: View Statement -->
+    <div id="view-statement-modal" class="modal-backdrop hidden">
+        <div class="modal modal-xl">
+            <h3 class="text-xl font-semibold mb-4" id="statement-title">Statement of Account</h3>
+            <h4 class="text-lg mb-2" id="statement-name"></h4>
+            
+            <!-- Grid stacks on mobile -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <p class="text-lg sm:text-xl font-bold mb-4" id="statement-balance-usd"></p>
+                <p class="text-lg sm:text-xl font-bold mb-4" id="statement-balance-lbp"></p>
+            </div>
+            
+            <!-- Grid stacks on mobile -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- USD Statement -->
+                <div>
+                    <h4 class="text-lg font-semibold mb-2 text-green-700">USD Transactions</h4>
+                    <div class="h-96 overflow-auto border rounded-lg">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
+                                    <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase">Description</th>
+                                    <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase">Debit</th>
+                                    <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase">Credit</th>
+                                    <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase">Balance</th>
+                                </tr>
+                            </thead>
+                            <tbody id="statement-table-body-usd" class="bg-white divide-y divide-gray-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <!-- LBP Statement -->
+                <div>
+                    <h4 class="text-lg font-semibold mb-2 text-blue-700">LBP Transactions</h4>
+                    <div class="h-96 overflow-auto border rounded-lg">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
+                                    <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase">Description</th>
+                                    <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase">Debit</th>
+                                    <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase">Credit</th>
+                                    <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase">Balance</th>
+                                </tr>
+                            </thead>
+                            <tbody id="statement-table-body-lbp" class="bg-white divide-y divide-gray-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-end">
+                <button type="button" class="modal-close-btn bg-gray-300 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-400">Close</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal: View Batches -->
+    <div id="view-batches-modal" class="modal-backdrop hidden">
+        <div class="modal modal-lg">
+            <h3 class="text-xl font-semibold mb-4" id="batches-title">Batches for [Item Name]</h3>
+            <div class="h-96 overflow-auto border rounded-lg">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase">Batch ID</th>
+                            <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase">Quantity</th>
+                            <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase">Cost</th>
+                            <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase">Expiry Date</th>
+                            <th class="p-3 text-left text-xs font-medium text-gray-500 uppercase">Days Left</th>
+                        </tr>
+                    </thead>
+                    <tbody id="batches-table-body" class="bg-white divide-y divide-gray-200"></tbody>
+                </table>
+            </div>
+            <div class="mt-6 flex justify-end">
+                <button type="button" class="modal-close-btn bg-gray-300 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-400">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Add Category (Mini) -->
+    <div id="add-category-modal" class="modal-backdrop hidden">
+        <div class="modal modal-sm">
+            <h3 class="text-xl font-semibold mb-4">Add New Category</h3>
+            <form id="quick-category-form">
+                <div class="space-y-4">
+                    <div>
+                        <label for="quick-category-name" class="block text-sm font-medium text-gray-700">Category Name*</label>
+                        <input type="text" id="quick-category-name" class="mt-1 w-full p-2 border border-gray-300 rounded-lg" required>
+                    </div>
+                    <div>
+                        <label for="quick-category-currency" class="block text-sm font-medium text-gray-700">Default Currency*</label>
+                        <select id="quick-category-currency" class="mt-1 w-full p-2 border border-gray-300 rounded-lg" required>
+                            <option value="">Select Currency</option>
+                            <option value="USD">USD</option>
+                            <option value="LBP">LBP</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mt-6 flex justify-end space-x-3">
+                    <button type="button" id="quick-category-cancel" class="bg-gray-300 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-400">Cancel</button>
+                    <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Add Category</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Item Info -->
+    <div id="info-modal" class="modal-backdrop hidden">
+        <div class="modal modal-lg">
+            <h3 class="text-xl font-semibold mb-4" id="info-modal-title">Item Information</h3>
+            
+            <!-- Language Buttons -->
+            <input type="hidden" id="info-modal-item-name" value="">
+            <div class="flex space-x-2 mb-4" id="info-modal-lang-buttons">
+                <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium" data-lang="English">English</button>
+                <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium" data-lang="French">Français</button>
+                <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium" data-lang="Arabic">العربية</button>
+            </div>
+
+            <!-- Loading Spinner -->
+            <div id="info-modal-loading" class="flex justify-center items-center h-40">
+                <svg class="animate-spin h-10 w-10 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <p class="ml-4 text-lg text-gray-700">Fetching definition...</p>
+            </div>
+
+            <!-- Content Area -->
+            <div id="info-modal-content" class="hidden space-y-4">
+                <div id="info-modal-definition" class="text-gray-800 leading-relaxed bg-gray-50 p-4 rounded-lg" dir="ltr">
+                    <!-- Definition will be injected here -->
+                </div>
+                <div>
+                    <h4 class="text-md font-semibold text-gray-700 mb-2">Sources:</h4>
+                    <ul id="info-modal-sources" class="list-disc list-inside text-sm space-y-1">
+                        <!-- Sources will be injected here -->
+                    </ul>
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-end">
+                <button type="button" class="modal-close-btn bg-gray-300 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-400">Close</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Firebase and App Logic -->
+    <script type="module">
+        // Import Firebase modules
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import {
+            getAuth,
+            onAuthStateChanged,
+            signInWithEmailAndPassword,
+            signOut
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore,
+            doc,
+            getDoc,
+            addDoc,
+            setDoc,
+            updateDoc,
+            deleteDoc,
+            onSnapshot,
+            collection,
+            query,
+            where,
+            writeBatch,
+            serverTimestamp,
+            increment,
+            setLogLevel,
+            Timestamp,
+            getDocs,
+            runTransaction // Needed for batch selling
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- GLOBAL CONFIG AND STATE ---
+        
+        // User-provided Firebase config
+        const firebaseConfig = {
+          apiKey: "AIzaSyCtiIv4K7Jq_IUPm4d--90nc9hUyGzHXz8",
+          authDomain: "kairos-pharma.firebaseapp.com",
+          projectId: "kairos-pharma",
+          storageBucket: "kairos-pharma.firebasestorage.app",
+          messagingSenderId: "261160622597",
+          appId: "1:261160622597:web:5cfeb962842130d2159a6c"
+        };
+        
+        let app, auth, db, userId;
+        let inventoryCol, suppliersCol, customersCol, salesCol, purchasesCol, transactionsCol, settingsDocRef;
+        let categoriesCol;
+        
+        // Caches
+        let localInventoryCache = [];
+        let localSuppliersCache = [];
+        let localCustomersCache = [];
+        let localCategoriesCache = [];
+        
+        // Carts
+        let posCart = [];
+        let poCart = [];
+        let selectedPOSCustomer = null;
+
+        let exchangeRate = 90000; 
+
+        const countries = [
+            "Afghanistan", "Albania", "Algeria", "Andorra", "Angola", "Antigua and Barbuda", "Argentina", "Armenia", "Australia", "Austria", "Azerbaijan",
+            "Bahamas", "Bahrain", "Bangladesh", "Barbados", "Belarus", "Belgium", "Belize", "Benin", "Bhutan", "Bolivia", "Bosnia and Herzegovina", "Botswana", "Brazil", "Brunei", "Bulgaria", "Burkina Faso", "Burundi",
+            "Cabo Verde", "Cambodia", "Cameroon", "Canada", "Central African Republic", "Chad", "Chile", "China", "Colombia", "Comoros", "Congo, Democratic Republic of the", "Congo, Republic of the", "Costa Rica", "Cote d'Ivoire", "Croatia", "Cuba", "Cyprus", "Czechia",
+            "Denmark", "Djibouti", "Dominica", "Dominican Republic",
+            "Ecuador", "Egypt", "El Salvador", "Equatorial Guinea", "Eritrea", "Estonia", "Eswatini", "Ethiopia",
+            "Fiji", "Finland", "France",
+            "Gabon", "Gambia", "Georgia", "Germany", "Ghana", "Greece", "Grenada", "Guatemala", "Guinea", "Guinea-Bissau", "Guyana",
+            "Haiti", "Honduras", "Hungary",
+            "Iceland", "India", "Indonesia", "Iran", "Iraq", "Ireland", "Israel", "Italy",
+            "Jamaica", "Japan", "Jordan",
+            "Kazakhstan", "Kenya", "Kiribati", "Kosovo", "Kuwait", "Kyrgyzstan",
+            "Laos", "Latvia", "Lebanon", "Lesotho", "Liberia", "Libya", "Liechtenstein", "Lithuania", "Luxembourg",
+            "Madagascar", "Malawi", "Malaysia", "Maldives", "Mali", "Malta", "Marshall Islands", "Mauritania", "Mauritius", "Mexico", "Micronesia", "Moldova", "Monaco", "Mongolia", "Montenegro", "Morocco", "Mozambique", "Myanmar",
+            "Namibia", "Nauru", "Nepal", "Netherlands", "New Zealand", "Nicaragua", "Niger", "Nigeria", "North Korea", "North Macedonia", "Norway",
+            "Oman",
+            "Pakistan", "Palau", "Palestine State", "Panama", "Papua New Guinea", "Paraguay", "Peru", "Philippines", "Poland", "Portugal",
+            "Qatar",
+            "Romania", "Russia", "Rwanda",
+            "Saint Kitts and Nevis", "Saint Lucia", "Saint Vincent and the GrenaDREAMes", "Samoa", "San Marino", "Sao Tome and Principe", "Saudi Arabia", "Senegal", "Serbia", "Seychelles", "Sierra Leone", "Singapore", "Slovakia", "Slovenia", "Solomon Islands", "Somalia", "South Africa", "South Korea", "South Sudan", "Spain", "Sri Lanka", "Sudan", "Suriname", "Sweden", "Switzerland", "Syria",
+        "Taiwan", "Tajikistan", "Tanzania", "Thailand", "Timor-Leste", "Togo", "Tonga", "Trinidad and Tobago", "Tunisia", "Turkey", "Turkmenistan", "Tuvalu",
+            "Uganda", "Ukraine", "United Arab Emirates", "United Kingdom", "United States of America", "Uruguay", "Uzbekistan",
+            "Vanuatu", "Vatican City", "Venezuela", "Vietnam",
+            "Yemen",
+            "Zambia", "Zimbabwe"
+        ];
+        
+        // --- MOBILE NAVIGATION ---
+        function initMobileNav() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            const menuBtn = document.getElementById('mobile-menu-btn');
+            const closeBtn = document.getElementById('sidebar-close-btn');
+            const navLinks = document.querySelectorAll('#sidebar .nav-link');
+
+            function openSidebar() {
+                sidebar.classList.add('open');
+                overlay.classList.remove('hidden');
+            }
+
+            function closeSidebar() {
+                sidebar.classList.remove('open');
+                overlay.classList.add('hidden');
+            }
+
+            menuBtn.addEventListener('click', openSidebar);
+            closeBtn.addEventListener('click', closeSidebar);
+            overlay.addEventListener('click', closeSidebar);
+            
+            // Close sidebar when a nav link is clicked (on mobile)
+            navLinks.forEach(link => {
+                link.addEventListener('click', () => {
+                    if (window.innerWidth < 768) { // md breakpoint
+                        closeSidebar();
+                    }
+                });
+            });
+        }
+
+        // --- UTILITY FUNCTIONS ---
+        function showMessage(message, type = 'info') {
+            const messageBox = document.getElementById('message-box');
+            messageBox.textContent = message;
+            messageBox.className = `fixed top-5 right-5 z-[100] p-4 rounded-lg shadow-md text-white max-w-sm message-${type}`;
+            
+            // Clear existing classes
+            messageBox.classList.remove('bg-blue-500', 'bg-green-500', 'bg-red-500', 'bg-yellow-500');
+            
+            // Add new type class
+            if (type === 'success') messageBox.classList.add('bg-green-500');
+            else if (type === 'error') messageBox.classList.add('bg-red-500');
+            else if (type === 'info') messageBox.classList.add('bg-blue-500');
+            else messageBox.classList.add('bg-yellow-500'); // default/warning
+
+            messageBox.classList.add('show');
+            setTimeout(() => { messageBox.classList.remove('show'); }, 3000);
+        }
+        
+        function showPage(pageId) {
+            document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+            document.getElementById(pageId)?.classList.add('active');
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.classList.remove('active');
+                if (link.dataset.page === pageId) link.classList.add('active');
+            });
+            // Refresh data on page load
+            if (pageId === 'dashboard') updateDashboard();
+            if (pageId === 'pos') loadPOSItems();
+            if (pageId === 'purchases') loadPurchaseOrderData();
+            if (pageId === 'financials') loadFinancialsData();
+            if (pageId === 'inventory') loadInventorySuppliers();
+        }
+        
+        function toggleModal(modalId, show) {
+            const modal = document.getElementById(modalId);
+            if (!modal) return;
+            if (show) modal.classList.remove('hidden');
+            else modal.classList.add('hidden');
+        }
+
+        function formatCurrency(amount, currency = 'USD') {
+            const number = parseFloat(amount);
+            if (isNaN(number)) {
+                return currency === 'USD' ? '$0.00' : 'LBP 0';
+            }
+            if (currency === 'USD') {
+                return number.toLocaleString('en-US', {
+                    style: 'currency',
+                    currency: 'USD',
+                    minimumFractionDigits: 2
+                });
+            } else {
+                // LBP FORMATTING CHANGE: Changed 'L£' to 'LBP '
+                return 'LBP ' + number.toLocaleString('en-US', {
+                    minimumFractionDigits: 0,
+                    maximumFractionDigits: 0
+                });
+            }
+        }
+        
+        function convertCurrency(amount, fromCurrency, toCurrency) {
+            if (fromCurrency === toCurrency) return parseFloat(amount) || 0;
+            if (fromCurrency === 'USD' && toCurrency === 'LBP') return (parseFloat(amount) || 0) * exchangeRate;
+            if (fromCurrency === 'LBP' && toCurrency === 'USD') return (parseFloat(amount) || 0) / exchangeRate;
+            return 0;
+        }
+
+        function checkExpiry(expiryDate) {
+            if (!expiryDate) return { status: 'ok', daysLeft: 9999 };
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const expiry = new Date(expiryDate);
+            if (isNaN(expiry)) return { status: 'ok', daysLeft: 9999 };
+            const diffTime = expiry - today;
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            if (diffDays < 0) return { status: 'expired', daysLeft: diffDays };
+            if (diffDays <= 30) return { status: 'expiring_soon', daysLeft: diffDays };
+            return { status: 'ok', daysLeft: diffDays };
+        }
+
+        async function exponentialBackoff(asyncFunc, maxRetries = 5, initialDelay = 1000) {
+            let delay = initialDelay;
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    return await asyncFunc();
+                } catch (error) {
+                    if (i === maxRetries - 1) throw error;
+                    // Don't log to console, just wait and retry
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        async function fetchItemDefinition(itemName, language = 'English') {
+            const modal = document.getElementById('info-modal');
+            const loadingEl = document.getElementById('info-modal-loading');
+            const contentEl = document.getElementById('info-modal-content');
+            const titleEl = document.getElementById('info-modal-title');
+            const definitionEl = document.getElementById('info-modal-definition');
+            const sourcesEl = document.getElementById('info-modal-sources');
+            const itemNameInput = document.getElementById('info-modal-item-name');
+
+            // Store item name for language switching
+            itemNameInput.value = itemName; 
+
+            // Set title and reset modal state
+            titleEl.textContent = `Information for ${itemName}`;
+            contentEl.classList.add('hidden');
+            loadingEl.classList.remove('hidden');
+            definitionEl.innerHTML = '';
+            sourcesEl.innerHTML = '';
+            toggleModal('info-modal', true);
+
+            // Update active button
+            document.querySelectorAll('#info-modal-lang-buttons .lang-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.lang === language) {
+                    btn.classList.add('active');
+                }
+            });
+
+            // Set text direction
+            definitionEl.dir = (language === 'Arabic') ? 'rtl' : 'ltr';
+
+            const systemPrompt = `You are a helpful pharmacy assistant. Provide a brief, one-paragraph definition for the requested item in ${language}.`;
+            const userQuery = `Provide a brief, one-paragraph definition in ${language} for the item: "${itemName}".`;
+            const apiKey = ""; // Will be provided by Canvas
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                tools: [{ "google_search": {} }],
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+            };
+
+            try {
+                // MODIFICATION: Improved error handling in fetch
+                const fetchFunc = async () => {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) {
+                        // Throw specific error for API key issues
+                        if (response.status === 400 || response.status === 403) {
+                             throw new Error(`API Error: ${response.status}. Please check if the API key is valid or correctly provided.`);
+                        }
+                        // Throw generic error to trigger retry
+                        throw new Error(`API Network Error: ${response.status} ${response.statusText}`);
+                    }
+                    return response.json();
+                };
+
+                const result = await exponentialBackoff(fetchFunc);
+                
+                const candidate = result.candidates?.[0];
+                const text = candidate?.content?.parts?.[0]?.text;
+
+                if (text) {
+                    definitionEl.textContent = text;
+                    
+                    // Extract sources
+                    let sources = [];
+                    const groundingMetadata = candidate.groundingMetadata;
+                    if (groundingMetadata && groundingMetadata.groundingAttributions) {
+                        sources = groundingMetadata.groundingAttributions
+                            .map(attr => attr.web)
+                            .filter(web => web?.uri && web.title); // Ensure URI and Title exist
+                    }
+
+                    if (sources.length > 0) {
+                        sourcesEl.innerHTML = sources.map(source => 
+                            `<li><a href="${source.uri}" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">${source.title}</a></li>`
+                        ).join('');
+                    } else {
+                        sourcesEl.innerHTML = '<li>No sources found.</li>';
+                    }
+
+                } else {
+                    throw new Error("No valid definition returned from API.");
+                }
+                
+                contentEl.classList.remove('hidden');
+
+            } catch (error) {
+                console.error("Error fetching item definition:", error);
+                // MODIFICATION: Display the specific error message from the fetch failure
+                definitionEl.innerHTML = `<p class="text-red-600">Sorry, I couldn't fetch a definition. ${error.message}. Please try again later.</p>`;
+                sourcesEl.innerHTML = '';
+                contentEl.classList.remove('hidden');
+            } finally {
+                loadingEl.classList.add('hidden');
+            }
+        }
+
+
+        function formatDate(timestamp) {
+            if (timestamp && timestamp.toDate) return timestamp.toDate().toLocaleDateString();
+            if (timestamp) {
+                try {
+                    const date = new Date(timestamp);
+                    if (!isNaN(date)) return date.toLocaleDateString();
+                } catch (e) { /* ignore invalid date */ }
+            }
+            return 'N/A';
+        }
+
+        // --- NEW HELPER FUNCTION for currency steps ---
+        function updateStepForCurrency(amountInputId, currencySelectId) {
+            const amountInput = document.getElementById(amountInputId);
+            const currencySelect = document.getElementById(currencySelectId);
+            if (!amountInput || !currencySelect) return; // Guard clause
+            const currency = currencySelect.value;
+            
+            // MODIFICATION: Remove 'step' for LBP to allow large free-form numbers
+            // Set 'step' for USD
+            if (currency === 'LBP') {
+                amountInput.removeAttribute('step');
+            } else {
+                amountInput.step = '0.01';
+            }
+        }
+
+        // --- INITIALIZATION ---
+
+        async function initializeAppLogic() {
+            if (!firebaseConfig.apiKey) {
+                showMessage("Firebase config is missing. App cannot load.", "error");
+                return;
+            }
+            try {
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                setLogLevel('Debug');
+                initAuth();
+            } catch (error) {
+                console.error("Firebase Initialization Error:", error);
+                showMessage(`Firebase Init Error: ${error.message}`, "error");
+            }
+        }
+
+        // --- AUTH LOGIC ---
+        function initAuth() {
+            document.getElementById('login-form').addEventListener('submit', handleLogin);
+            document.getElementById('logout-btn').addEventListener('click', handleLogout);
+
+            onAuthStateChanged(auth, (user) => {
+                const loginWrapper = document.getElementById('login-wrapper');
+                const appWrapper = document.getElementById('app-wrapper');
+                
+                if (user) {
+                    userId = user.uid;
+                    document.getElementById('user-id-display').textContent = `User ID: ${userId}`;
+                    document.getElementById('user-email-display').textContent = user.email;
+                    
+                    loginWrapper.classList.add('hidden');
+                    appWrapper.classList.remove('hidden');
+                    
+                    initFirestore();
+                    initNavigation();
+                    initMobileNav(); // Initialize new mobile nav
+                    initModals();
+                    initAllListeners();
+                    initFormHandlers();
+                    initPOS();
+                    
+                    showPage('dashboard');
+                    
+                } else {
+                    userId = null;
+                    loginWrapper.classList.remove('hidden');
+                    appWrapper.classList.add('hidden');
+                }
+            });
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+            
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                showMessage("Login successful!", "success");
+            } catch (error) {
+                console.error("Login Error:", error);
+                showMessage(`Login Error: ${error.message}`, "error");
+            }
+        }
+
+        async function handleLogout() {
+            try {
+                await signOut(auth);
+                showMessage("Logged out successfully.", "info");
+            } catch (error) {
+                console.error("Logout Error:", error);
+                showMessage(`Logout Error: ${error.message}`, "error");
+            }
+        }
+        
+        function initFirestore() {
+            const dataRoot = `/pharmacyData/${userId}`; 
+            inventoryCol = collection(db, `${dataRoot}/inventory`);
+            suppliersCol = collection(db, `${dataRoot}/suppliers`);
+            customersCol = collection(db, `${dataRoot}/customers`);
+            salesCol = collection(db, `${dataRoot}/sales`);
+            purchasesCol = collection(db, `${dataRoot}/purchases`);
+            transactionsCol = collection(db, `${dataRoot}/transactions`);
+            categoriesCol = collection(db, `${dataRoot}/categories`);
+            settingsDocRef = doc(db, `${dataRoot}/settings/main`);
+        }
+
+        function initNavigation() {
+            document.querySelector('aside nav').addEventListener('click', (e) => {
+                const navLink = e.target.closest('a.nav-link');
+                if (navLink && navLink.id !== 'logout-btn') {
+                    e.preventDefault();
+                    showPage(navLink.dataset.page);
+                }
+            });
+        }
+        
+        function initModals() {
+            // All add/edit buttons already trigger their respective modals
+            document.getElementById('add-inventory-item-btn').addEventListener('click', () => openInventoryModal());
+            
+            document.getElementById('item-category').addEventListener('change', (e) => {
+                if (e.target.value === '__NEW_CAT__') {
+                    toggleModal('add-category-modal', true);
+                    e.target.value = ''; 
+                } else {
+                    const selectedOption = e.target.options[e.target.selectedIndex];
+                    const currency = selectedOption.dataset.currency || '...';
+                    document.getElementById('item-cost-currency').textContent = currency;
+                    document.getElementById('item-price-currency').textContent = currency;
+                    // Update step attributes for item cost/price
+                    updateStepForCurrency('item-cost', 'item-category');
+                    updateStepForCurrency('item-price', 'item-category');
+                }
+            });
+
+            document.getElementById('item-supplier').addEventListener('change', (e) => {
+                if (e.target.value === '__NEW__') {
+                    openSupplierModal(null, 'inventory');
+                    e.target.value = ''; 
+                }
+            });
+            
+            document.getElementById('add-supplier-btn').addEventListener('click', () => openSupplierModal());
+            document.getElementById('add-customer-btn').addEventListener('click', () => openCustomerModal());
+
+            document.getElementById('add-purchase-btn').addEventListener('click', () => {
+                loadPurchaseOrderData();
+                toggleModal('add-purchase-modal', true);
+            });
+            
+            document.querySelectorAll('.modal-close-btn').forEach(btn => {
+                btn.addEventListener('click', () => btn.closest('.modal-backdrop').classList.add('hidden'));
+            });
+
+            document.getElementById('quick-category-cancel').addEventListener('click', (e) => {
+                e.preventDefault();
+                toggleModal('add-category-modal', false);
+                document.getElementById('item-category').value = '';
+            });
+
+            // Add listener for new language buttons
+            document.getElementById('info-modal-lang-buttons').addEventListener('click', (e) => {
+                const target = e.target.closest('.lang-btn');
+                if (!target) return;
+
+                const lang = target.dataset.lang;
+                const itemName = document.getElementById('info-modal-item-name').value;
+                
+                if (itemName && lang) {
+                    fetchItemDefinition(itemName, lang);
+                }
+            });
+        }
+        
+        function initFormHandlers() {
+            document.getElementById('inventory-form').addEventListener('submit', handleInventorySubmit);
+            document.getElementById('supplier-form').addEventListener('submit', handleSupplierSubmit);
+            document.getElementById('customer-form').addEventListener('submit', handleCustomerSubmit);
+            document.getElementById('add-purchase-form').addEventListener('submit', handleAddPurchaseOrder);
+            document.getElementById('payment-form').addEventListener('submit', handleMakePayment);
+            document.getElementById('receipt-form').addEventListener('submit', handleReceivePayment);
+            document.getElementById('currency-form').addEventListener('submit', handleSaveSettings);
+            document.getElementById('import-form').addEventListener('submit', handleCSVImport);
+            document.getElementById('category-form').addEventListener('submit', handleCategorySubmit);
+            document.getElementById('quick-category-form').addEventListener('submit', handleQuickCategorySubmit);
+        }
+        
+        function initAllListeners() {
+            onSnapshot(settingsDocRef, (doc) => {
+                if (doc.exists()) {
+                    const settings = doc.data();
+                    exchangeRate = parseFloat(settings.exchangeRate) || 90000;
+                    document.getElementById('exchange-rate').value = exchangeRate;
+                } else {
+                    setDoc(settingsDocRef, { exchangeRate: 90000 });
+                }
+            }, err => { console.error("Settings listener error:", err); showMessage("Failed to load settings.", "error"); });
+            
+            onSnapshot(categoriesCol, (snapshot) => {
+                const categories = [];
+                snapshot.forEach(doc => categories.push({ id: doc.id, ...doc.data() }));
+                localCategoriesCache = categories.sort((a, b) => a.name.localeCompare(b.name));
+                renderCategoriesList();
+                if (!document.getElementById('inventory-modal').classList.contains('hidden')) {
+                    loadInventoryCategories();
+                }
+            }, err => { console.error("Categories listener error:", err); showMessage("Failed to load categories.", "error"); });
+
+            onSnapshot(inventoryCol, (snapshot) => {
+                const items = [];
+                snapshot.forEach(doc => items.push({ id: doc.id, ...doc.data() }));
+                localInventoryCache = items;
+                renderInventoryTable(items);
+                updateDashboard();
+            }, err => { console.error("Inventory listener error:", err); showMessage("Failed to load inventory. Check Firestore Rules.", "error"); });
+            
+            onSnapshot(suppliersCol, (snapshot) => {
+                const suppliers = [];
+                snapshot.forEach(doc => suppliers.push({ id: doc.id, ...doc.data() }));
+                localSuppliersCache = suppliers.sort((a, b) => a.name.localeCompare(b.name));
+                renderSupplierTable(localSuppliersCache);
+                document.getElementById('stat-total-suppliers').textContent = suppliers.length;
+                if (!document.getElementById('inventory-modal').classList.contains('hidden')) {
+                    loadInventorySuppliers();
+                }
+            }, err => console.error("Suppliers listener error:", err));
+
+            onSnapshot(customersCol, (snapshot) => {
+                const customers = [];
+                snapshot.forEach(doc => customers.push({ id: doc.id, ...doc.data() }));
+                localCustomersCache = customers.sort((a, b) => a.name.localeCompare(b.name));
+                renderCustomerTable(localCustomersCache);
+            }, err => console.error("Customers listener error:", err));
+            
+            onSnapshot(salesCol, (snapshot) => {
+                const sales = [];
+                snapshot.forEach(doc => sales.push({ id: doc.id, ...doc.data() }));
+                renderSalesTable(sales);
+            }, err => console.error("Sales listener error:", err));
+
+            onSnapshot(purchasesCol, (snapshot) => {
+                const purchases = [];
+                snapshot.forEach(doc => purchases.push({ id: doc.id, ...doc.data() }));
+                renderPurchasesTable(purchases);
+            }, err => console.error("Purchases listener error:", err));
+            
+            onSnapshot(transactionsCol, (snapshot) => {
+                const transactions = [];
+                snapshot.forEach(doc => transactions.push({ id: doc.id, ...doc.data() }));
+                renderCashStatement(transactions);
+            }, err => console.error("Transactions listener error:", err));
+
+            // LISTENERS MODIFIED: For financial form currency change, now also updates label
+            document.getElementById('payment-currency').addEventListener('change', () => {
+                updateStepForCurrency('payment-amount', 'payment-currency');
+                document.getElementById('payment-currency-label').textContent = document.getElementById('payment-currency').value;
+            });
+            document.getElementById('receipt-currency').addEventListener('change', () => {
+                updateStepForCurrency('receipt-amount', 'receipt-currency');
+                document.getElementById('receipt-currency-label').textContent = document.getElementById('receipt-currency').value;
+            });
+        }
+
+        // --- DASHBOARD MODULE ---
+        async function updateDashboard() {
+            if (!localInventoryCache.length) return;
+            let lowStockCount = 0, expiringSoonCount = 0;
+            const expiringListHtml = [], lowStockListHtml = [];
+            const lowStockLimit = 10;
+            
+            const expiringItems = new Map();
+
+            for (const item of localInventoryCache) {
+                if (item.totalStock < lowStockLimit) {
+                    lowStockCount++;
+                    lowStockListHtml.push(`<div class="p-2 border-b">${item.name} <span class="font-bold float-right text-yellow-600">${item.totalStock}</span></div>`);
+                }
+                
+                // Only query batches if we need to (e.g. for expiring items)
+                // This check can be more refined
+                if (item.totalStock > 0) {
+                    try {
+                        const batchesCol = collection(db, `${inventoryCol.path}/${item.id}/batches`);
+                        const q = query(batchesCol, where('quantity', '>', 0));
+                        const batchSnapshot = await getDocs(q);
+                        
+                        batchSnapshot.forEach(doc => {
+                            const batch = doc.data();
+                            const expiryInfo = checkExpiry(batch.expiryDate);
+                            if (expiryInfo.status === 'expiring_soon') {
+                                if (!expiringItems.has(item.id) || expiringItems.get(item.id).daysLeft > expiryInfo.daysLeft) {
+                                    expiringItems.set(item.id, { name: item.name, daysLeft: expiryInfo.daysLeft });
+                                }
+                            }
+                        });
+                    } catch (e) {
+                        console.warn(`Could not load batches for dashboard item ${item.name}: ${e.message}`);
+                    }
+                }
+            }
+
+            expiringSoonCount = expiringItems.size;
+            expiringItems.forEach(item => {
+                expiringListHtml.push(`<div class="p-2 border-b">${item.name} <span class="font-bold float-right text-orange-600">${item.daysLeft} days</span></div>`);
+            });
+            
+            document.getElementById('stat-total-items').textContent = localInventoryCache.length;
+            document.getElementById('stat-low-stock').textContent = lowStockCount;
+            document.getElementById('stat-expiring-soon').textContent = expiringSoonCount;
+            document.getElementById('dashboard-expiring-list').innerHTML = expiringListHtml.length ? expiringListHtml.join('') : '<p class="p-2 text-gray-500">No items expiring soon.</p>';
+            document.getElementById('dashboard-low-stock-list').innerHTML = lowStockListHtml.length ? lowStockListHtml.join('') : '<p class="p-2 text-gray-500">No items low on stock.</p>';
+        }
+
+        // --- INVENTORY MODULE ---
+        
+        function loadInventoryCategories() {
+            const categorySelect = document.getElementById('item-category');
+            const currentVal = categorySelect.value;
+            categorySelect.innerHTML = '<option value="">Select Category</option>' + 
+                localCategoriesCache.map(c => `<option value="${c.name}" data-currency="${c.currency}">${c.name} (${c.currency})</option>`).join('');
+            categorySelect.innerHTML += `<option value="__NEW_CAT__" class="text-blue-600 font-semibold">-- Add New Category --</option>`;
+            categorySelect.value = currentVal;
+        }
+
+        function loadInventoryCountries() {
+            const countrySelect = document.getElementById('item-country');
+            const currentVal = countrySelect.value;
+            countrySelect.innerHTML = '<option value="">Select Country</option>' +
+                countries.map(c => `<option value="${c}">${c}</option>`).join('');
+            countrySelect.value = currentVal;
+        }
+
+        function loadInventorySuppliers() {
+            const supplierSelect = document.getElementById('item-supplier');
+            const currentVal = supplierSelect.value;
+            supplierSelect.innerHTML = '<option value="">Select Supplier</option>' + 
+                localSuppliersCache.map(s => `<option value="${s.id}" data-name="${s.name}">${s.name}</option>`).join('');
+            supplierSelect.innerHTML += `<option value="__NEW__" class="text-blue-600 font-semibold">-- Add New Supplier --</option>`;
+            supplierSelect.value = currentVal;
+        }
+
+        function openInventoryModal(itemId = null) {
+            loadInventorySuppliers();
+            loadInventoryCategories();
+            loadInventoryCountries();
+
+            const form = document.getElementById('inventory-form');
+            form.reset();
+            document.getElementById('inventory-id').value = '';
+            
+            if (itemId) {
+                const item = localInventoryCache.find(i => i.id === itemId);
+                if (!item) return;
+                document.getElementById('inventory-modal-title').textContent = "Edit Inventory Item";
+                document.getElementById('inventory-submit-btn').textContent = "Save Changes";
+                document.getElementById('inventory-id').value = item.id;
+                document.getElementById('item-name').value = item.name;
+                document.getElementById('item-category').value = item.category;
+                document.getElementById('item-supplier').value = item.supplier.id;
+                document.getElementById('item-barcode').value = item.barcode || '';
+                document.getElementById('item-manufacturer').value = item.manufacturer || '';
+                document.getElementById('item-country').value = item.countryOfOrigin || '';
+                document.getElementById('item-moh').value = item.mohCode || '';
+                
+                const currency = item.currency || 'USD';
+                document.getElementById('item-cost-currency').textContent = currency;
+                document.getElementById('item-price-currency').textContent = currency;
+                document.getElementById('item-price').value = item.price; 
+
+                // Update steps based on item currency
+                if (currency === 'LBP') {
+                    document.getElementById('item-cost').removeAttribute('step');
+                    document.getElementById('item-price').removeAttribute('step');
+                } else {
+                    document.getElementById('item-cost').step = '0.01';
+                    document.getElementById('item-price').step = '0.01';
+                }
+                
+                document.getElementById('initial-batch-section').classList.add('hidden');
+                document.getElementById('item-qty').required = false;
+                document.getElementById('item-cost').required = false;
+                document.getElementById('item-expiry').required = false;
+                
+            } else {
+                document.getElementById('inventory-modal-title').textContent = "Add New Inventory Item";
+                document.getElementById('inventory-submit-btn').textContent = "Add Item";
+                document.getElementById('item-cost-currency').textContent = '...';
+                document.getElementById('item-price-currency').textContent = '...';
+                
+                // Reset steps to default
+                document.getElementById('item-cost').step = '0.01';
+                document.getElementById('item-price').step = '0.01';
+                
+                document.getElementById('initial-batch-section').classList.remove('hidden');
+                document.getElementById('item-qty').required = true;
+                document.getElementById('item-cost').required = true;
+                document.getElementById('item-expiry').required = true;
+            }
+            toggleModal('inventory-modal', true);
+        }
+
+        async function handleInventorySubmit(e) {
+            e.preventDefault();
+            const form = e.target;
+            const itemId = document.getElementById('inventory-id').value;
+            
+            const supplierEl = form['item-supplier'];
+            if (!supplierEl.value || supplierEl.value === '__NEW__') {
+                showMessage("Please select a supplier.", "error");
+                return;
+            }
+            const supplier = {
+                id: supplierEl.value,
+                name: supplierEl.options[supplierEl.selectedIndex].dataset.name
+            };
+
+            const categoryEl = form['item-category'];
+            const category = categoryEl.value;
+            if (!category || category === '__NEW_CAT__') {
+                showMessage("Please select a category.", "error");
+                return;
+            }
+            const currency = categoryEl.options[categoryEl.selectedIndex].dataset.currency || 'USD';
+            
+            
+            const itemData = {
+                name: form['item-name'].value,
+                category: category,
+                currency: currency, 
+                supplier: supplier,
+                barcode: form['item-barcode'].value || '',
+                manufacturer: form['item-manufacturer'].value || '',
+                countryOfOrigin: form['item-country'].value || '',
+                mohCode: form['item-moh'].value || '',
+                price: parseFloat(form['item-price'].value) || 0,
+                updatedAt: serverTimestamp()
+            };
+
+            if (itemId) {
+                try {
+                    await updateDoc(doc(inventoryCol, itemId), itemData);
+                    showMessage("Item updated!", "success");
+                    toggleModal('inventory-modal', false);
+                } catch (error) {
+                    console.error("Error updating item: ", error);
+                    showMessage(`Error: ${error.message}`, "error");
+                }
+            } else {
+                const batchQty = parseInt(form['item-qty'].value, 10);
+                const batchCost = parseFloat(form['item-cost'].value);
+                
+                itemData.totalStock = batchQty;
+                itemData.createdAt = serverTimestamp();
+                
+                try {
+                    const itemDocRef = await addDoc(inventoryCol, itemData);
+                    
+                    const batchCol = collection(db, `${itemDocRef.path}/batches`);
+                    const firstBatch = {
+                        quantity: batchQty,
+                        cost: batchCost,
+                        expiryDate: form['item-expiry'].value,
+                        createdAt: serverTimestamp()
+                    };
+                    await addDoc(batchCol, firstBatch);
+                    
+                    showMessage("Item added with initial batch!", "success");
+                    form.reset();
+                    toggleModal('inventory-modal', false);
+                } catch (error) {
+                    console.error("Error adding item: ", error);
+                    showMessage(`Error: ${error.message}`, "error");
+                }
+            }
+        }
+
+        async function deleteInventoryItem(itemId) {
+            // This is a simplified delete. A real app would check for stock, sales history, etc.
+            // And would need to delete the 'batches' subcollection.
+            if (!confirm("Are you sure you want to delete this item? This will delete all its batches and cannot be undone.")) return;
+            
+            try {
+                // First, delete all batches in the subcollection
+                const batchesCol = collection(db, `${inventoryCol.path}/${itemId}/batches`);
+                const batchesSnapshot = await getDocs(batchesCol);
+                const deleteBatch = writeBatch(db);
+                batchesSnapshot.forEach(batchDoc => {
+                    deleteBatch.delete(batchDoc.ref);
+                });
+                await deleteBatch.commit();
+                
+                // Then, delete the main item document
+                await deleteDoc(doc(inventoryCol, itemId));
+                showMessage("Item and all its batches deleted.", "info");
+            } catch (error) {
+                console.error("Error deleting item: ", error);
+                showMessage(`Error: ${error.message}`, "error");
+            }
+        }
+
+        function renderInventoryTable(items) {
+            const tableBody = document.getElementById('inventory-table-body');
+            if (!items.length) { tableBody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-gray-500">No items.</td></tr>'; return; }
+            
+            tableBody.innerHTML = items.map(item => {
+                let statusBadge = '';
+                if (item.totalStock <= 0) statusBadge = `<span class="px-2 py-1 text-xs font-semibold text-gray-800 bg-gray-100 rounded-full">Out of Stock</span>`;
+                else if (item.totalStock < 10) statusBadge = `<span class="px-2 py-1 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded-full">Low Stock</span>`;
+                else statusBadge = `<span class="px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full">In Stock</span>`;
+                
+                return `
+                    <tr class="hover:bg-gray-50">
+                        <td class="p-3 whitespace-nowrap font-medium">${item.name}</td>
+                        <td class="p-3 whitespace-nowrap text-gray-600">${item.category || 'N/A'}</td>
+                        <td class="p-3 whitespace-nowrap text-gray-600">${item.supplier?.name || 'N/A'}</td>
+                        <td class="p-3 whitespace-nowrap font-bold">${item.totalStock || 0}</td>
+                        <td class="p-3 whitespace-nowrap text-gray-600 font-semibold">${formatCurrency(item.price, item.currency)}</td>
+                        <td class="p-3 whitespace-nowrap">${statusBadge}</td>
+                        <td class="p-3 whitespace-nowrap text-sm">
+                            <button class="view-batches-btn text-blue-600 hover:underline" data-id="${item.id}" data-name="${item.name}" data-currency="${item.currency}">Batches</button>
+                            <button class="info-inventory-btn text-cyan-600 hover:underline ml-2" data-name="${item.name}">Info</button>
+                            <button class="edit-inventory-btn text-yellow-600 hover:underline ml-2" data-id="${item.id}">Edit</button>
+                            <button class="delete-inventory-btn text-red-600 hover:underline ml-2" data-id="${item.id}">Delete</button>
+                        </td>
+                    </tr>`;
+            }).join('');
+
+            // All these actions correctly trigger modals
+            document.querySelectorAll('.view-batches-btn').forEach(btn => btn.addEventListener('click', () => viewBatches(btn.dataset.id, btn.dataset.name, btn.dataset.currency)));
+            document.querySelectorAll('.info-inventory-btn').forEach(btn => btn.addEventListener('click', () => fetchItemDefinition(btn.dataset.name)));
+            document.querySelectorAll('.edit-inventory-btn').forEach(btn => btn.addEventListener('click', () => openInventoryModal(btn.dataset.id)));
+            document.querySelectorAll('.delete-inventory-btn').forEach(btn => btn.addEventListener('click', () => deleteInventoryItem(btn.dataset.id)));
+        }
+
+        async function viewBatches(itemId, itemName, currency) {
+            document.getElementById('batches-title').textContent = `Batches for ${itemName}`;
+            const tableBody = document.getElementById('batches-table-body');
+            tableBody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-gray-500">Loading...</td></tr>';
+            toggleModal('view-batches-modal', true);
+
+            const batchesCol = collection(db, `${inventoryCol.path}/${itemId}/batches`);
+            const q = query(batchesCol, where('quantity', '>', 0));
+            const snapshot = await getDocs(q);
+            
+            if (snapshot.empty) {
+                tableBody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-gray-500">No active batches found.</td></tr>';
+                return;
+            }
+            
+            const batches = [];
+            snapshot.forEach(doc => batches.push({ id: doc.id, ...doc.data() }));
+            batches.sort((a, b) => new Date(a.expiryDate) - new Date(b.expiryDate));
+
+            tableBody.innerHTML = batches.map(batch => {
+                const expiryInfo = checkExpiry(batch.expiryDate);
+                return `
+                    <tr class="hover:bg-gray-50">
+                        <td class="p-3 whitespace-nowrap text-xs text-gray-500">${batch.id}</td>
+                        <td class="p-3 whitespace-nowrap font-bold">${batch.quantity}</td>
+                        <td class="p-3 whitespace-nowrap">${formatCurrency(batch.cost, currency)}</td>
+                        <td class="p-3 whitespace-nowrap">${batch.expiryDate}</td>
+                        <td class="p-3 whitespace-nowrap ${expiryInfo.status === 'expired' ? 'text-red-600' : (expiryInfo.status === 'expiring_soon' ? 'text-orange-600' : '')}">
+                            ${expiryInfo.daysLeft < 9999 ? `${expiryInfo.daysLeft} days` : 'N/A'}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+        
+        document.getElementById('inventory-search').addEventListener('input', (e) => {
+            const searchTerm = e.target.value.toLowerCase();
+            const filtered = localInventoryCache.filter(item => 
+                item.name.toLowerCase().includes(searchTerm) || 
+                (item.barcode && item.barcode.toLowerCase().includes(searchTerm)) ||
+                (item.supplier?.name && item.supplier.name.toLowerCase().includes(searchTerm))
+            );
+            renderInventoryTable(filtered);
+        });
+
+        // --- SUPPLIERS MODULE ---
+        function openSupplierModal(supplierId = null, source = 'suppliers_page') {
+            const form = document.getElementById('supplier-form');
+            form.reset();
+            document.getElementById('supplier-id').value = '';
+            document.getElementById('supplier-source').value = source;
+            
+            if (supplierId) {
+                const supplier = localSuppliersCache.find(s => s.id === supplierId);
+                if (!supplier) return;
+                document.getElementById('supplier-modal-title').textContent = "Edit Supplier";
+                document.getElementById('supplier-submit-btn').textContent = "Save Changes";
+                document.getElementById('supplier-id').value = supplier.id;
+                document.getElementById('supplier-name').value = supplier.name;
+                document.getElementById('supplier-contact-person').value = supplier.contactPerson || '';
+                document.getElementById('supplier-phone').value = supplier.phone;
+                document.getElementById('supplier-email').value = supplier.email || '';
+            } else {
+                document.getElementById('supplier-modal-title').textContent = "Add New Supplier";
+                document.getElementById('supplier-submit-btn').textContent = "Add Supplier";
+            }
+            toggleModal('supplier-modal', true);
+        }
+
+        async function handleSupplierSubmit(e) {
+            e.preventDefault();
+            const form = e.target;
+            const supplierId = form['supplier-id'].value;
+            const source = form['supplier-source'].value;
+            const supplierName = form['supplier-name'].value;
+            
+            const supplierData = {
+                name: supplierName,
+                contactPerson: form['supplier-contact-person'].value,
+                phone: form['supplier-phone'].value,
+                email: form['supplier-email'].value,
+                updatedAt: serverTimestamp()
+            };
+
+            if (supplierId) {
+                try {
+                    await updateDoc(doc(suppliersCol, supplierId), supplierData);
+                    showMessage("Supplier updated!", "success");
+                } catch (error) {
+                    console.error("Error updating supplier: ", error);
+                    showMessage(`Error: ${error.message}`, "error");
+                }
+            } else {
+                supplierData.balanceUSD = 0;
+                supplierData.balanceLBP = 0;
+                supplierData.createdAt = serverTimestamp();
+                try {
+                    const newDocRef = await addDoc(suppliersCol, supplierData);
+                    showMessage("Supplier added!", "success");
+                    
+                    if (source === 'inventory') {
+                        // We need to refresh the supplier dropdown and select the new one
+                        // The onSnapshot listener will add it to localSuppliersCache
+                        // We just need to re-render the dropdown
+                        loadInventorySuppliers();
+                        setTimeout(() => {
+                             // Find by name, as ID might not be in cache *yet*
+                             const newSupplier = localSuppliersCache.find(s => s.name === supplierName);
+                             if(newSupplier) {
+                                document.getElementById('item-supplier').value = newSupplier.id;
+                             } else {
+                                // Fallback to newDocRef.id just in case
+                                document.getElementById('item-supplier').value = newDocRef.id;
+                             }
+                        }, 500); // Wait for cache to hopefully update
+                    }
+                } catch (error) {
+                    console.error("Error adding supplier: ", error);
+                    showMessage(`Error: ${error.message}`, "error");
+                }
+            }
+            form.reset();
+            toggleModal('supplier-modal', false);
+        }
+        
+        async function deleteSupplier(supplierId) {
+            if (!confirm("Are you sure you want to delete this supplier?")) return;
+            // A real app would check for outstanding balances or POs
+            try {
+                await deleteDoc(doc(suppliersCol, supplierId));
+                showMessage("Supplier deleted.", "info");
+            } catch (error) {
+                console.error("Error deleting supplier: ", error);
+                showMessage(`Error: ${error.message}`, "error");
+            }
+        }
+
+        function renderSupplierTable(suppliers) {
+            const tableBody = document.getElementById('suppliers-table-body');
+            if (!suppliers.length) { tableBody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-gray-500">No suppliers.</td></tr>'; return; }
+            
+            tableBody.innerHTML = suppliers.map(supplier => {
+                const balanceUSD = supplier.balanceUSD || 0;
+                const balanceLBP = supplier.balanceLBP || 0;
+                return `
+                    <tr class="hover:bg-gray-50">
+                        <td class="p-3 whitespace-nowrap font-medium">${supplier.name}</td>
+                        <td class="p-3 whitespace-nowrap text-gray-600">${supplier.contactPerson || 'N/A'}</td>
+                        <td class="p-3 whitespace-nowrap text-gray-600">${supplier.phone}</td>
+                        <td class="p-3 whitespace-nowrap font-bold ${balanceUSD > 0 ? 'text-red-600' : ''}">${formatCurrency(balanceUSD, 'USD')}</td>
+                        <td class="p-3 whitespace-nowrap font-bold ${balanceLBP > 0 ? 'text-red-600' : ''}">${formatCurrency(balanceLBP, 'LBP')}</td>
+                        <td class="p-3 whitespace-nowrap text-sm">
+                            <button class="view-statement-btn text-blue-600 hover:underline" data-id="${supplier.id}" data-type="supplier" data-name="${supplier.name}">Statement</button>
+                            <button class="edit-supplier-btn text-yellow-600 hover:underline ml-2" data-id="${supplier.id}">Edit</button>
+                            <button class="delete-supplier-btn text-red-600 hover:underline ml-2" data-id="${supplier.id}">Delete</button>
+                        </td>
+                    </tr>`;
+            }).join('');
+            
+            // These correctly trigger modals
+            document.querySelectorAll('.view-statement-btn[data-type="supplier"]').forEach(btn => btn.addEventListener('click', () => viewStatement(btn.dataset.id, 'supplier', btn.dataset.name)));
+            document.querySelectorAll('.edit-supplier-btn').forEach(btn => btn.addEventListener('click', () => openSupplierModal(btn.dataset.id)));
+            document.querySelectorAll('.delete-supplier-btn').forEach(btn => btn.addEventListener('click', () => deleteSupplier(btn.dataset.id)));
+        }
+
+        // --- CUSTOMERS MODULE ---
+        function openCustomerModal(customerId = null) {
+            const form = document.getElementById('customer-form');
+            form.reset();
+            document.getElementById('customer-id').value = '';
+            
+            if (customerId) {
+                const customer = localCustomersCache.find(c => c.id === customerId);
+                if (!customer) return;
+                document.getElementById('customer-modal-title').textContent = "Edit Customer";
+                document.getElementById('customer-submit-btn').textContent = "Save Changes";
+                document.getElementById('customer-id').value = customer.id;
+                document.getElementById('customer-name').value = customer.name;
+                document.getElementById('customer-phone').value = customer.phone;
+                document.getElementById('customer-email').value = customer.email || '';
+            } else {
+                document.getElementById('customer-modal-title').textContent = "Add New Customer";
+                document.getElementById('customer-submit-btn').textContent = "Add Customer";
+            }
+            toggleModal('customer-modal', true);
+        }
+
+        async function handleCustomerSubmit(e) {
+            e.preventDefault();
+            const form = e.target;
+            const customerId = form['customer-id'].value;
+            
+            const customerData = {
+                name: form['customer-name'].value,
+                phone: form['customer-phone'].value,
+                email: form['customer-email'].value,
+                updatedAt: serverTimestamp()
+            };
+
+            if (customerId) {
+                try {
+                    await updateDoc(doc(customersCol, customerId), customerData);
+                    showMessage("Customer updated!", "success");
+                } catch (error) {
+                    console.error("Error updating customer: ", error);
+                    showMessage(`Error: ${error.message}`, "error");
+                }
+            } else {
+                customerData.balanceUSD = 0;
+                customerData.balanceLBP = 0;
+                customerData.createdAt = serverTimestamp();
+                try {
+                    await addDoc(customersCol, customerData);
+                    showMessage("Customer added!", "success");
+                } catch (error) {
+                    console.error("Error adding customer: ", error);
+                    showMessage(`Error: ${error.message}`, "error");
+                }
+            }
+            form.reset();
+            toggleModal('customer-modal', false);
+        }
+        
+        async function deleteCustomer(customerId) {
+            if (!confirm("Are you sure you want to delete this customer?")) return;
+            // A real app would check for outstanding balances
+            try {
+                await deleteDoc(doc(customersCol, customerId));
+                showMessage("Customer deleted.", "info");
+            } catch (error) {
+                console.error("Error deleting customer: ", error);
+                showMessage(`Error: ${error.message}`, "error");
+            }
+        }
+
+        function renderCustomerTable(customers) {
+            const tableBody = document.getElementById('customers-table-body');
+            if (!customers.length) { tableBody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-gray-500">No customers.</td></tr>'; return; }
+            
+            tableBody.innerHTML = customers.map(customer => {
+                const balanceUSD = customer.balanceUSD || 0;
+                const balanceLBP = customer.balanceLBP || 0;
+                return `
+                    <tr class="hover:bg-gray-50">
+                        <td class="p-3 whitespace-nowrap font-medium">${customer.name}</td>
+                        <td class="p-3 whitespace-nowrap text-gray-600">${customer.phone}</td>
+                        <td class="p-3 whitespace-nowrap font-bold ${balanceUSD > 0 ? 'text-red-600' : ''}">${formatCurrency(balanceUSD, 'USD')}</td>
+                        <td class="p-3 whitespace-nowrap font-bold ${balanceLBP > 0 ? 'text-red-600' : ''}">${formatCurrency(balanceLBP, 'LBP')}</td>
+                        <td class="p-3 whitespace-nowrap text-sm">
+                            <button class="view-statement-btn text-blue-600 hover:underline" data-id="${customer.id}" data-type="customer" data-name="${customer.name}">Statement</button>
+                            <button class="edit-customer-btn text-yellow-600 hover:underline ml-2" data-id="${customer.id}">Edit</button>
+                            <button class="delete-customer-btn text-red-600 hover:underline ml-2" data-id="${customer.id}">Delete</button>
+                        </td>
+                    </tr>`;
+            }).join('');
+
+            // These correctly trigger modals
+            document.querySelectorAll('.view-statement-btn[data-type="customer"]').forEach(btn => btn.addEventListener('click', () => viewStatement(btn.dataset.id, 'customer', btn.dataset.name)));
+            document.querySelectorAll('.edit-customer-btn').forEach(btn => btn.addEventListener('click', () => openCustomerModal(btn.dataset.id)));
+            document.querySelectorAll('.delete-customer-btn').forEach(btn => btn.addEventListener('click', () => deleteCustomer(btn.dataset.id)));
+        }
+
+        // --- POINT OF SALE (POS) MODULE ---
+        function initPOS() {
+            document.getElementById('pos-search-item').addEventListener('input', handlePOSSearch);
+            // Updated listener for delegation
+            document.getElementById('pos-search-results').addEventListener('click', (e) => {
+                const infoBtn = e.target.closest('.pos-info-btn');
+                const itemRow = e.target.closest('div[data-id]');
+
+                if (infoBtn) {
+                    e.stopPropagation(); // Prevent row click
+                    // This correctly triggers the info modal
+                    fetchItemDefinition(infoBtn.dataset.name);
+                } else if (itemRow) {
+                    addItemToCart(null, itemRow.dataset.id);
+                }
+            });
+            document.getElementById('pos-search-customer').addEventListener('input', renderPOSCustomerResults);
+            document.getElementById('pos-customer-results').addEventListener('click', selectPOSCustomer);
+            document.getElementById('pos-cart-body').addEventListener('input', updateCartItem);
+            document.getElementById('pos-cart-body').addEventListener('click', removeCartItem);
+            document.getElementById('pos-complete-sale').addEventListener('click', completeSale);
+            document.getElementById('pos-clear-cart').addEventListener('click', clearCart);
+            document.getElementById('pos-payment-currency').addEventListener('change', updateTotals);
+            
+            document.getElementById('pos-payment-type').addEventListener('change', (e) => {
+                if(e.target.value === 'credit' && !selectedPOSCustomer) {
+                    showMessage("Please select a customer for 'On Account' payment.", 'error');
+                    e.target.value = 'cash';
+                }
+            });
+        }
+        
+        function loadPOSItems() { renderPOSCustomerResults(); }
+        
+        async function handlePOSSearch(e) {
+            const searchTerm = e.target.value.toLowerCase();
+            const resultsContainer = document.getElementById('pos-search-results');
+            if (searchTerm.length < 1) { resultsContainer.innerHTML = ''; return; }
+
+            const barcodeMatch = localInventoryCache.find(item => item.barcode === searchTerm && item.totalStock > 0);
+            if (barcodeMatch) {
+                await addItemToCart(null, barcodeMatch.id);
+                e.target.value = '';
+                resultsContainer.innerHTML = '';
+                return;
+            }
+
+            const filtered = localInventoryCache.filter(item => 
+                item.name.toLowerCase().includes(searchTerm) && item.totalStock > 0
+            );
+            
+            if (!filtered.length) { resultsContainer.innerHTML = '<div class="p-2 text-gray-500">No items found.</div>'; return; }
+            
+            // Updated to include info button
+            resultsContainer.innerHTML = filtered.map(item => `
+                <div class="p-2 border-b hover:bg-gray-100 cursor-pointer flex justify-between items-center" data-id="${item.id}">
+                    <div>
+                        <strong>${item.name}</strong> (${item.totalStock} in stock) 
+                        <span class="block font-semibold">${formatCurrency(item.price, item.currency)}</span>
+                    </div>
+                    <button class="pos-info-btn text-cyan-600 hover:text-cyan-800 p-2 rounded-lg" data-name="${item.name}">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="pointer-events-none"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                    </button>
+                </div>`).join('');
+        }
+
+        function renderPOSCustomerResults() {
+            const searchTerm = document.getElementById('pos-search-customer').value.toLowerCase();
+            const resultsContainer = document.getElementById('pos-customer-results');
+            if (searchTerm.length < 1) { resultsContainer.innerHTML = ''; return; }
+            const filtered = localCustomersCache.filter(cust => cust.name.toLowerCase().includes(searchTerm));
+            if (!filtered.length) { resultsContainer.innerHTML = '<div class="p-2 text-gray-500">No customers.</div>'; return; }
+            resultsContainer.innerHTML = filtered.map(cust => `
+                <div class="p-2 border-b hover:bg-gray-100 cursor-pointer" data-id="${cust.id}" data-name="${cust.name}">
+                    <strong>${cust.name}</strong> (${cust.phone})
+                </div>`).join('');
+        }
+        
+        function selectPOSCustomer(e) {
+            const target = e.target.closest('div[data-id]');
+            if (!target) return;
+            selectedPOSCustomer = { id: target.dataset.id, name: target.dataset.name };
+            document.getElementById('pos-selected-customer').innerHTML = `<span class="p-2 bg-blue-100 text-blue-800 rounded-lg">Customer: <strong>${selectedPOSCustomer.name}</strong> <button id="pos-remove-customer" class="ml-2 text-red-500 font-bold">&times;</button></span>`;
+            document.getElementById('pos-search-customer').value = '';
+            document.getElementById('pos-customer-results').innerHTML = '';
+            document.getElementById('pos-remove-customer').addEventListener('click', () => {
+                selectedPOSCustomer = null;
+                document.getElementById('pos-selected-customer').innerHTML = '';
+                document.getElementById('pos-payment-type').value = 'cash';
+            });
+        }
+        
+        async function addItemToCart(e, itemId = null) {
+            // Note: 'e' is null when called from new click handler
+            if (e) {
+                const target = e.target.closest('div[data-id]');
+                if (!target) return;
+                itemId = target.dataset.id;
+            }
+            if (!itemId) return;
+
+            const existingItem = posCart.find(item => item.id === itemId);
+            const inventoryItem = localInventoryCache.find(item => item.id === itemId);
+            if (!inventoryItem) return;
+
+            const totalStock = inventoryItem.totalStock || 0;
+            const qtyInCart = existingItem ? existingItem.qty : 0;
+            if (qtyInCart >= totalStock) {
+                showMessage(`No more stock for ${inventoryItem.name}.`, 'info');
+                return;
+            }
+
+            if (existingItem) {
+                existingItem.qty++;
+            } else {
+                posCart.push({ 
+                    id: inventoryItem.id, 
+                    name: inventoryItem.name, 
+                    price: inventoryItem.price, 
+                    currency: inventoryItem.currency,
+                    maxQty: inventoryItem.totalStock, 
+                    qty: 1 
+                });
+            }
+            
+            document.getElementById('pos-search-item').value = '';
+            document.getElementById('pos-search-results').innerHTML = '';
+            renderCart();
+        }
+        
+        function renderCart() {
+            const cartBody = document.getElementById('pos-cart-body');
+            if (posCart.length === 0) { cartBody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-gray-500">Cart is empty</td></tr>'; updateTotals(); return; }
+            
+            cartBody.innerHTML = posCart.map(item => `
+                <tr>
+                    <td class="p-2 font-medium">${item.name}</td>
+                    <td class="p-2"><input type="number" min="1" max="${item.maxQty}" value="${item.qty}" class="w-16 p-1 border rounded" data-id="${item.id}"></td>
+                    <td class="p-2">${formatCurrency(item.price, item.currency)}</td>
+                    <td class="p-2 font-semibold">${formatCurrency(item.qty * item.price, item.currency)}</td>
+                    <td class="p-2"><button class="text-red-500 hover:text-red-700 font-bold" data-id="${item.id}">&times;</button></td>
+                </tr>`).join('');
+            updateTotals();
+        }
+        
+        function updateCartItem(e) {
+            if (e.target.tagName === 'INPUT') {
+                const itemId = e.target.dataset.id;
+                let newQty = parseInt(e.target.value, 10);
+                const cartItem = posCart.find(item => item.id === itemId);
+                if (newQty > cartItem.maxQty) { newQty = cartItem.maxQty; e.target.value = newQty; showMessage(`Only ${cartItem.maxQty} in stock.`, 'info'); }
+                if (newQty < 1) newQty = 1;
+                cartItem.qty = newQty;
+                renderCart();
+            }
+        }
+        
+        function removeCartItem(e) {
+            if (e.target.tagName === 'BUTTON') { posCart = posCart.filter(item => item.id !== e.target.dataset.id); renderCart(); }
+        }
+        
+        function updateTotals() {
+            let totalUSD = 0;
+            let totalLBP = 0;
+
+            posCart.forEach(item => {
+                const itemTotal = item.qty * item.price;
+                if (item.currency === 'USD') {
+                    totalUSD += itemTotal;
+                } else {
+                    totalLBP += itemTotal;
+                }
+            });
+
+            document.getElementById('pos-total-usd').textContent = formatCurrency(totalUSD, 'USD');
+            document.getElementById('pos-total-lbp').textContent = formatCurrency(totalLBP, 'LBP');
+            
+            const paymentCurrency = document.getElementById('pos-payment-currency').value;
+            let finalTotal = 0;
+            
+            if (paymentCurrency === 'USD') {
+                finalTotal = totalUSD + convertCurrency(totalLBP, 'LBP', 'USD');
+            } else {
+                finalTotal = totalLBP + convertCurrency(totalUSD, 'USD', 'LBP');
+            }
+            
+            document.getElementById('pos-final-total').textContent = formatCurrency(finalTotal, paymentCurrency);
+            document.getElementById('pos-complete-sale').disabled = posCart.length === 0;
+        }
+        
+        function clearCart() {
+            posCart = []; selectedPOSCustomer = null;
+            document.getElementById('pos-selected-customer').innerHTML = '';
+            document.getElementById('pos-payment-type').value = 'cash';
+            document.getElementById('pos-payment-currency').value = 'USD';
+            renderCart();
+        }
+
+        async function completeSale() {
+            if (posCart.length === 0) return;
+
+            const paymentType = document.getElementById('pos-payment-type').value;
+            const paymentCurrency = document.getElementById('pos-payment-currency').value;
+            
+            if(paymentType === 'credit' && !selectedPOSCustomer) { showMessage("A customer must be selected for 'On Account' sales.", 'error'); return; }
+            
+            let totalUSD = 0, totalLBP = 0;
+            posCart.forEach(item => {
+                const itemTotal = item.qty * item.price;
+                if (item.currency === 'USD') totalUSD += itemTotal;
+                else totalLBP += itemTotal;
+            });
+            
+            let finalTotal = 0;
+            if (paymentCurrency === 'USD') finalTotal = totalUSD + convertCurrency(totalLBP, 'LBP', 'USD');
+            else finalTotal = totalLBP + convertCurrency(totalUSD, 'USD', 'LBP');
+            
+            try {
+                await runTransaction(db, async (transaction) => {
+                    const saleLog = {
+                        createdAt: serverTimestamp(),
+                        items: posCart,
+                        totalUSD: totalUSD,
+                        totalLBP: totalLBP,
+                        paymentType: paymentType,
+                        paymentCurrency: paymentCurrency,
+                        finalTotal: finalTotal,
+                        exchangeRate: exchangeRate,
+                        customer: selectedPOSCustomer || { id: null, name: 'Cash Customer'}
+                    };
+
+                    transaction.set(doc(collection(db, salesCol.path)), saleLog);
+                    
+                    const transDesc = `Sale to ${selectedPOSCustomer?.name || 'Cash Customer'}`;
+                    if (paymentType === 'credit') {
+                        const customerRef = doc(customersCol, selectedPOSCustomer.id);
+                        transaction.update(customerRef, {
+                            balanceUSD: increment(totalUSD),
+                            balanceLBP: increment(totalLBP)
+                        });
+                        if (totalUSD > 0) transaction.set(doc(collection(db, transactionsCol.path)), { createdAt: serverTimestamp(), type: 'credit_sale', currency: 'USD', description: transDesc, amount: totalUSD, customerId: selectedPOSCustomer.id });
+                        if (totalLBP > 0) transaction.set(doc(collection(db, transactionsCol.path)), { createdAt: serverTimestamp(), type: 'credit_sale', currency: 'LBP', description: transDesc, amount: totalLBP, customerId: selectedPOSCustomer.id });
+                    
+                    } else {
+                        // Record cash sale transaction
+                        transaction.set(doc(collection(db, transactionsCol.path)), { createdAt: serverTimestamp(), type: 'sale', currency: paymentCurrency, description: transDesc, amount: finalTotal });
+                    }
+
+                    // Update inventory stock from batches
+                    for (const cartItem of posCart) {
+                        let qtyToSell = cartItem.qty;
+                        const itemRef = doc(inventoryCol, cartItem.id);
+                        const batchesRef = collection(db, `${itemRef.path}/batches`);
+                        
+                        // Query for batches with quantity, ordered by expiry date
+                        const q = query(batchesRef, where('quantity', '>', 0));
+                        
+                        // Get docs within the transaction
+                        const batchesSnapshot = await getDocs(q); // Note: getDocs is fine here, but in complex scenarios, you'd fetch doc-by-doc
+                        
+                        const batches = [];
+                        batchesSnapshot.forEach(d => batches.push({ id: d.id, ...d.data() }));
+                        // Sort by expiry date (FIFO)
+                        batches.sort((a, b) => new Date(a.expiryDate) - new Date(b.expiryDate));
+                        
+                        for (const batch of batches) {
+                            if (qtyToSell <= 0) break;
+                            
+                            const batchRef = doc(batchesRef, batch.id);
+                            const batchQty = batch.quantity;
+                            
+                            if (qtyToSell >= batchQty) {
+                                // Consume the whole batch
+                                transaction.update(batchRef, { quantity: 0 });
+                                qtyToSell -= batchQty;
+                            } else {
+                                // Consume part of the batch
+                                transaction.update(batchRef, { quantity: increment(-qtyToSell) });
+                                qtyToSell = 0;
+                            }
+                        }
+                        
+                        // Update total stock on the main item doc
+                        transaction.update(itemRef, { totalStock: increment(-cartItem.qty) });
+                    }
+                });
+                
+                showMessage("Sale Complete!", "success");
+                clearCart();
+                
+            } catch (error) {
+                console.error("Error completing sale: ", error);
+                showMessage(`Sale Error: ${error.message}`, "error");
+            }
+        }
+        
+        // --- PURCHASES MODULE ---
+        function loadPurchaseOrderData() {
+            const supplierSelect = document.getElementById('po-supplier');
+            supplierSelect.innerHTML = localSuppliersCache.map(s => `<option value="${s.id}" data-name="${s.name}">${s.name}</option>`).join('');
+            document.getElementById('po-date').valueAsDate = new Date();
+            document.getElementById('po-item-search').addEventListener('input', renderPOItemResults);
+            document.getElementById('po-item-results').addEventListener('click', addItemToPOCart);
+            document.getElementById('po-cart-body').addEventListener('input', updatePOCartItem);
+            document.getElementById('po-cart-body').addEventListener('click', removePOCartItem);
+            poCart = [];
+            renderPOCart();
+        }
+        
+        function renderPOItemResults() {
+            const searchTerm = document.getElementById('po-item-search').value.toLowerCase();
+            const resultsContainer = document.getElementById('po-item-results');
+            if (searchTerm.length < 1) { resultsContainer.innerHTML = ''; return; }
+            
+            const filtered = localInventoryCache.filter(item => 
+                item.name.toLowerCase().includes(searchTerm) || 
+                (item.barcode && item.barcode.toLowerCase().includes(searchTerm))
+            );
+            
+            if (!filtered.length) { resultsContainer.innerHTML = '<div class="p-2 text-gray-500">No items found.</div>'; return; }
+            
+            resultsContainer.innerHTML = filtered.map(item => `
+                <div class="p-2 border-b hover:bg-gray-100 cursor-pointer" data-id="${item.id}" data-name="${item.name}" data-currency="${item.currency}" data-cost="${item.lastCost || 0}">
+                    <strong>${item.name}</strong> (Currency: ${item.currency})
+                </div>`).join('');
+        }
+        
+        function addItemToPOCart(e) {
+            const target = e.target.closest('div[data-id]');
+            if (!target) return;
+            const itemId = target.dataset.id;
+            const existingItem = poCart.find(item => item.id === itemId);
+            
+            if (existingItem) {
+                existingItem.qty++;
+            } else {
+                poCart.push({ 
+                    id: itemId, 
+                    name: target.dataset.name, 
+                    currency: target.dataset.currency,
+                    cost: parseFloat(target.dataset.cost), 
+                    qty: 1,
+                    expiryDate: ''
+                });
+            }
+            renderPOCart();
+        }
+        
+        function renderPOCart() {
+            const cartBody = document.getElementById('po-cart-body');
+            if (poCart.length === 0) { cartBody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-gray-500">Add items...</td></tr>'; updatePOTotal(); return; }
+            
+            cartBody.innerHTML = poCart.map((item, index) => {
+                // MODIFICATION: Remove step="1" for LBP to allow free-form input
+                const stepAttr = item.currency === 'LBP' ? '' : 'step="0.01"';
+                const costValue = item.currency === 'LBP' ? item.cost.toFixed(0) : item.cost.toFixed(2);
+                
+                return `
+                    <tr>
+                        <td class="p-2 font-medium">${item.name} (${item.currency})</td>
+                        <td class="p-2"><input type="number" min="1" value="${item.qty}" class="w-16 p-1 border rounded" data-index="${index}" data-field="qty"></td>
+                        <td class="p-2"><input type="number" ${stepAttr} min="0" value="${costValue}" class="w-32 p-1 border rounded" data-index="${index}" data-field="cost"></td>
+                        <td class="p-2"><input type="date" value="${item.expiryDate}" class="w-32 p-1 border rounded" data-index="${index}" data-field="expiryDate" required></td>
+                        <td class="p-2 font-semibold">${formatCurrency(item.qty * item.cost, item.currency)}</td>
+                        <td class="p-2"><button class="text-red-500 hover:text-red-700 font-bold" data-index="${index}">&times;</button></td>
+                    </tr>`;
+            }).join('');
+            updatePOTotal();
+        }
+        
+        function updatePOCartItem(e) {
+            if (e.target.tagName === 'INPUT') {
+                const index = e.target.dataset.index;
+                const field = e.target.dataset.field;
+                const value = e.target.value;
+                const cartItem = poCart[index];
+                
+                if (field === 'qty') cartItem.qty = parseInt(value, 10) || 1;
+                if (field === 'cost') cartItem.cost = parseFloat(value) || 0;
+                if (field === 'expiryDate') cartItem.expiryDate = value;
+                
+                renderPOCart();
+            }
+        }
+        
+        function removePOCartItem(e) {
+            if (e.target.tagName === 'BUTTON') { 
+                poCart.splice(e.target.dataset.index, 1);
+                renderPOCart(); 
+            }
+        }
+        
+        function updatePOTotal() {
+            let totalUSD = 0, totalLBP = 0;
+            poCart.forEach(item => {
+                const itemTotal = item.qty * item.cost;
+                if (item.currency === 'USD') totalUSD += itemTotal;
+                else totalLBP += itemTotal;
+            });
+            document.getElementById('po-total-usd').textContent = formatCurrency(totalUSD, 'USD');
+            document.getElementById('po-total-lbp').textContent = formatCurrency(totalLBP, 'LBP');
+        }
+        
+        async function handleAddPurchaseOrder(e) {
+            e.preventDefault();
+            if (poCart.length === 0) { showMessage("Cannot create an empty PO.", "error"); return; }
+            
+            if (poCart.some(item => !item.expiryDate)) {
+                showMessage("All items in PO must have an expiry date.", "error");
+                return;
+            }
+
+            const supplierEl = document.getElementById('po-supplier');
+            const supplierId = supplierEl.value, supplierName = supplierEl.options[supplierEl.selectedIndex].dataset.name;
+            
+            let totalUSD = 0, totalLBP = 0;
+            poCart.forEach(item => {
+                const itemTotal = item.qty * item.cost;
+                if (item.currency === 'USD') totalUSD += itemTotal;
+                else totalLBP += itemTotal;
+            });
+
+            const poDateInput = document.getElementById('po-date').value;
+            const newPO = {
+                createdAt: Timestamp.fromDate(new Date(poDateInput)),
+                poNumber: `PO-${Date.now()}`,
+                supplier: { id: supplierId, name: supplierName },
+                items: poCart, 
+                totalUSD: totalUSD,
+                totalLBP: totalLBP,
+                status: 'pending'
+            };
+            
+            try {
+                await addDoc(purchasesCol, newPO);
+                showMessage("Purchase Order created!", "success"); 
+                poCart = []; 
+                renderPOCart(); 
+                toggleModal('add-purchase-modal', false);
+            } catch (error) { 
+                console.error("Error creating PO: ", error); 
+                showMessage(`PO Error: ${error.message}`, "error"); 
+            }
+        }
+        
+        function renderPurchasesTable(purchases) {
+            const tableBody = document.getElementById('purchases-table-body');
+            if (!purchases.length) { tableBody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-gray-500">No POs.</td></tr>'; return; }
+            
+            purchases.sort((a, b) => b.createdAt.toDate() - a.createdAt.toDate());
+            
+            tableBody.innerHTML = purchases.map(po => {
+                const isPending = po.status === 'pending';
+                return `
+                    <tr class="hover:bg-gray-50">
+                        <td class="p-3 whitespace-nowrap">${formatDate(po.createdAt)}</td>
+                        <td class="p-3 whitespace-nowrap font-medium">${po.poNumber}</td>
+                        <td class="p-3 whitespace-nowrap text-gray-600">${po.supplier.name}</td>
+                        <td class="p-3 whitespace-nowrap font-bold">${formatCurrency(po.totalUSD, 'USD')}</td>
+                        <td class="p-3 whitespace-nowrap font-bold">${formatCurrency(po.totalLBP, 'LBP')}</td>
+                        <td class="p-3 whitespace-nowrap"><span class="px-2 py-1 text-xs font-semibold rounded-full ${isPending ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'}">${po.status}</span></td>
+                        <td class="p-3 whitespace-nowrap">${isPending ? `<button class="receive-po-btn text-green-600 hover:underline" data-id="${po.id}">Receive Stock</button>` : 'Received'}</td>
+                    </tr>`;
+            }).join('');
+            
+            document.querySelectorAll('.receive-po-btn').forEach(btn => btn.addEventListener('click', async () => {
+                if (confirm("Receive this stock? This will update inventory and supplier balance.")) {
+                    const po = purchases.find(p => p.id === btn.dataset.id);
+                    if (po) await receivePurchaseOrder(po);
+                }
+            }));
+        }
+        
+        async function receivePurchaseOrder(po) {
+            const batch = writeBatch(db);
+            
+            for (const item of po.items) {
+                const itemRef = doc(inventoryCol, item.id);
+                const batchesColRef = collection(db, `${itemRef.path}/batches`);
+                
+                const newBatch = {
+                    quantity: item.qty,
+                    cost: item.cost,
+                    expiryDate: item.expiryDate,
+                    createdAt: serverTimestamp(),
+                    poNumber: po.poNumber
+                };
+                batch.set(doc(batchesColRef), newBatch);
+                
+                batch.update(itemRef, { 
+                    totalStock: increment(item.qty),
+                    lastCost: item.cost
+                });
+            }
+            
+            batch.update(doc(purchasesCol, po.id), { status: 'received' });
+            
+            batch.update(doc(suppliersCol, po.supplier.id), { 
+                balanceUSD: increment(po.totalUSD),
+                balanceLBP: increment(po.totalLBP)
+            });
+            
+            const transDesc = `Received PO ${po.poNumber} from ${po.supplier.name}`;
+            if (po.totalUSD > 0) {
+                batch.set(doc(collection(db, transactionsCol.path)), { createdAt: serverTimestamp(), type: 'purchase', currency: 'USD', description: transDesc, amount: po.totalUSD, supplierId: po.supplier.id });
+            }
+            if (po.totalLBP > 0) {
+                batch.set(doc(collection(db, transactionsCol.path)), { createdAt: serverTimestamp(), type: 'purchase', currency: 'LBP', description: transDesc, amount: po.totalLBP, supplierId: po.supplier.id });
+            }
+
+            try { 
+                await batch.commit(); 
+                showMessage("Stock received!", "success"); 
+            }
+            catch (error) { 
+                console.error("Error receiving stock: ", error); 
+                showMessage(`Receive Error: ${error.message}`, "error"); 
+            }
+        }
+        
+        // --- SALES MOVEMENT MODULE ---
+        function renderSalesTable(sales) {
+            const tableBody = document.getElementById('sales-table-body');
+            if (!sales.length) { tableBody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-gray-500">No sales.</td></tr>'; return; }
+            
+            sales.sort((a, b) => b.createdAt.toDate() - a.createdAt.toDate());
+            
+            tableBody.innerHTML = sales.map(sale => `
+                <tr class="hover:bg-gray-50">
+                    <td class="p-3 whitespace-nowrap">${formatDate(sale.createdAt)}</td>
+                    <td class="p-3 whitespace-nowrap font-medium">${sale.id}</td>
+                    <td class="p-3 whitespace-nowrap text-gray-600">${sale.customer.name}</td>
+                    <td class="p-3 whitespace-nowrap font-bold">${formatCurrency(sale.totalUSD, 'USD')}</td>
+                    <td class="p-3 whitespace-nowrap font-bold">${formatCurrency(sale.totalLBP, 'LBP')}</td>
+                    <td class="p-3 whitespace-nowrap text-gray-600">${sale.paymentType} (${sale.paymentCurrency})</td>
+                </tr>`).join('');
+        }
+
+        // --- FINANCIALS & STATEMENTS MODULE ---
+        function loadFinancialsData() {
+            const supplierSelect = document.getElementById('payment-supplier');
+            supplierSelect.innerHTML = '<option value="">Select Supplier</option>' + 
+                localSuppliersCache
+                .filter(s => s.balanceUSD > 0 || s.balanceLBP > 0)
+                .map(s => `<option value="${s.id}" data-name="${s.name}">${s.name} (Owe: ${formatCurrency(s.balanceUSD, 'USD')} / ${formatCurrency(s.balanceLBP, 'LBP')})</option>`).join('');
+            
+            const customerSelect = document.getElementById('receipt-customer');
+            customerSelect.innerHTML = '<option value="">Select Customer</option>' + 
+                localCustomersCache
+                .filter(c => c.balanceUSD > 0 || c.balanceLBP > 0)
+                .map(c => `<option value="${c.id}" data-name="${c.name}">${c.name} (Owes: ${formatCurrency(c.balanceUSD, 'USD')} / ${formatCurrency(c.balanceLBP, 'LBP')})</option>`).join('');
+            
+            // MODIFICATION: Set initial step values and labels
+            updateStepForCurrency('payment-amount', 'payment-currency');
+            document.getElementById('payment-currency-label').textContent = document.getElementById('payment-currency').value;
+            
+            updateStepForCurrency('receipt-amount', 'receipt-currency');
+            document.getElementById('receipt-currency-label').textContent = document.getElementById('receipt-currency').value;
+        }
+        
+        async function handleMakePayment(e) {
+            e.preventDefault();
+            const form = e.target, supplierEl = form['payment-supplier'], supplierId = supplierEl.value;
+            if (!supplierId) { showMessage("Please select a supplier.", "error"); return; }
+            
+            const supplierName = supplierEl.options[supplierEl.selectedIndex].dataset.name;
+            const amount = parseFloat(form['payment-amount'].value);
+            const currency = form['payment-currency'].value;
+            if (!amount || amount <= 0) { showMessage("Please enter a valid amount.", "error"); return; }
+            
+            const batch = writeBatch(db);
+            const supplierRef = doc(suppliersCol, supplierId);
+            
+            if (currency === 'USD') batch.update(supplierRef, { balanceUSD: increment(-amount) });
+            else batch.update(supplierRef, { balanceLBP: increment(-amount) });
+            
+            batch.set(doc(collection(db, transactionsCol.path)), { 
+                createdAt: serverTimestamp(), 
+                type: 'payment', 
+                currency: currency,
+                description: `Payment to ${supplierName}`, 
+                amount: -amount, // Negative for cash flow out
+                supplierId: supplierId 
+            });
+            
+            try { 
+                await batch.commit(); 
+                showMessage("Payment recorded!", "success"); 
+                form.reset(); 
+                loadFinancialsData(); 
+            }
+            catch (error) { 
+                console.error("Error recording payment: ", error); 
+                showMessage(`Payment Error: ${error.message}`, "error"); 
+            }
+        }
+        
+        async function handleReceivePayment(e) {
+            e.preventDefault();
+            const form = e.target, customerEl = form['receipt-customer'], customerId = customerEl.value;
+            if (!customerId) { showMessage("Please select a customer.", "error"); return; }
+            
+            const customerName = customerEl.options[customerEl.selectedIndex].dataset.name;
+            const amount = parseFloat(form['receipt-amount'].value);
+            const currency = form['receipt-currency'].value;
+            if (!amount || amount <= 0) { showMessage("Please enter a valid amount.", "error"); return; }
+
+            const batch = writeBatch(db);
+            const customerRef = doc(customersCol, customerId);
+
+            if (currency === 'USD') batch.update(customerRef, { balanceUSD: increment(-amount) });
+            else batch.update(customerRef, { balanceLBP: increment(-amount) });
+
+            batch.set(doc(collection(db, transactionsCol.path)), { 
+                createdAt: serverTimestamp(), 
+                type: 'receipt', 
+                currency: currency,
+                description: `Receipt from ${customerName}`, 
+                amount: amount, // Positive for cash flow in
+                customerId: customerId
+            });
+            
+            try { 
+                await batch.commit(); 
+                showMessage("Receipt recorded!", "success"); 
+                form.reset(); 
+                loadFinancialsData(); 
+            }
+            catch (error) { 
+                console.error("Error recording receipt: ", error); 
+                showMessage(`Receipt Error: ${error.message}`, "error"); 
+            }
+        }
+        
+        function renderCashStatement(transactions) {
+            const tableBody = document.getElementById('cash-statement-body');
+            const cashTransactions = transactions.filter(t => ['sale', 'payment', 'receipt'].includes(t.type));
+            if (!cashTransactions.length) { tableBody.innerHTML = '<tr><td colspan="3" class="p-4 text-center text-gray-500">No cash transactions.</td></tr>'; return; }
+            
+            cashTransactions.sort((a, b) => b.createdAt.toDate() - a.createdAt.toDate());
+            
+            tableBody.innerHTML = cashTransactions.map(t => {
+                const isCashIn = (t.type === 'sale' || t.type === 'receipt');
+                const amount = (t.type === 'payment') ? Math.abs(t.amount) : t.amount;
+                
+                return `
+                    <tr class="hover:bg-gray-50">
+                        <td class="p-3 whitespace-nowrap">${formatDate(t.createdAt)}</td>
+                        <td class="p-3 whitespace-nowrap text-gray-600">${t.description}</td>
+                        <td class="p-3 whitespace-nowrap font-bold ${isCashIn ? 'text-green-600' : 'text-red-600'}">
+                            ${isCashIn ? '+' : '-'} ${formatCurrency(amount, t.currency)}
+                        </td>
+                    </tr>`;
+            }).join('');
+        }
+        
+        async function viewStatement(id, type, name) {
+            document.getElementById('statement-title').textContent = `${type.charAt(0).toUpperCase() + type.slice(1)} Statement`;
+            document.getElementById('statement-name').textContent = name;
+            const tableBodyUSD = document.getElementById('statement-table-body-usd');
+            const tableBodyLBP = document.getElementById('statement-table-body-lbp');
+            
+            let balanceUSD = 0, balanceLBP = 0;
+            let transactionsUSD = [], transactionsLBP = [];
+            
+            try {
+                if (type === 'supplier') {
+                    const supplier = localSuppliersCache.find(s => s.id === id);
+                    balanceUSD = supplier?.balanceUSD || 0;
+                    balanceLBP = supplier?.balanceLBP || 0;
+                    
+                    const qUSD = query(transactionsCol, where("supplierId", "==", id), where("currency", "==", "USD"));
+                    const qLBP = query(transactionsCol, where("supplierId", "==", id), where("currency", "==", "LBP"));
+                    
+                    const [snapshotUSD, snapshotLBP] = await Promise.all([getDocs(qUSD), getDocs(qLBP)]);
+                    snapshotUSD.forEach(doc => transactionsUSD.push({ id: doc.id, ...doc.data() }));
+                    snapshotLBP.forEach(doc => transactionsLBP.push({ id: doc.id, ...doc.data() }));
+
+                } else if (type === 'customer') {
+                    const customer = localCustomersCache.find(c => c.id === id);
+                    balanceUSD = customer?.balanceUSD || 0;
+                    balanceLBP = customer?.balanceLBP || 0;
+                    
+                    const qUSD = query(transactionsCol, where("customerId", "==", id), where("currency", "==", "USD"));
+                    const qLBP = query(transactionsCol, where("customerId", "==", id), where("currency", "==", "LBP"));
+                    
+                    const [snapshotUSD, snapshotLBP] = await Promise.all([getDocs(qUSD), getDocs(qLBP)]);
+                    snapshotUSD.forEach(doc => transactionsUSD.push({ id: doc.id, ...doc.data() }));
+                    snapshotLBP.forEach(doc => transactionsLBP.push({ id: doc.id, ...doc.data() }));
+                }
+            } catch (error) {
+                console.error("Error fetching statement:", error);
+                showMessage(`Error fetching statement: ${error.message}`, "error");
+                tableBodyUSD.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-red-500">Could not load.</td></tr>';
+                tableBodyLBP.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-red-500">Could not load.</td></tr>';
+                toggleModal('view-statement-modal', true);
+                return;
+            }
+
+            document.getElementById('statement-balance-usd').textContent = `Current Balance (USD): ${formatCurrency(balanceUSD, 'USD')}`;
+            document.getElementById('statement-balance-lbp').textContent = `Current Balance (LBP): ${formatCurrency(balanceLBP, 'LBP')}`;
+            
+            transactionsUSD.sort((a, b) => a.createdAt.toDate() - a.createdAt.toDate());
+            let runningBalanceUSD = 0;
+            if (!transactionsUSD.length) {
+                tableBodyUSD.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-gray-500">No USD transactions.</td></tr>';
+            } else {
+                tableBodyUSD.innerHTML = transactionsUSD.map(t => {
+                    let debit = 0, credit = 0;
+                    if (t.type === 'purchase' || t.type === 'credit_sale') debit = t.amount;
+                    if (t.type === 'payment' || t.type === 'receipt') credit = (t.type === 'payment') ? Math.abs(t.amount) : t.amount;
+                    
+                    runningBalanceUSD += (debit - credit);
+                    return `
+                        <tr>
+                            <td class="p-3 whitespace-nowrap">${formatDate(t.createdAt)}</td>
+                            <td class="p-3 whitespace-nowrap text-gray-600">${t.description}</td>
+                            <td class="p-3 whitespace-nowrap text-red-600">${debit > 0 ? formatCurrency(debit, 'USD') : ''}</td>
+                            <td class="p-3 whitespace-nowrap text-green-600">${credit > 0 ? formatCurrency(credit, 'USD') : ''}</td>
+                            <td class="p-3 whitespace-nowrap font-bold">${formatCurrency(runningBalanceUSD, 'USD')}</td>
+                        </tr>`;
+                }).join('');
+                tableBodyUSD.innerHTML += `<tr class="bg-gray-50 font-bold"><td colspan="4" class="p-3 text-right">Final Balance:</td><td class="p-3">${formatCurrency(balanceUSD, 'USD')}</td></tr>`;
+            }
+            
+            transactionsLBP.sort((a, b) => a.createdAt.toDate() - a.createdAt.toDate());
+            let runningBalanceLBP = 0;
+            if (!transactionsLBP.length) {
+                tableBodyLBP.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-gray-500">No LBP transactions.</td></tr>';
+            } else {
+                tableBodyLBP.innerHTML = transactionsLBP.map(t => {
+                    let debit = 0, credit = 0;
+                    if (t.type === 'purchase' || t.type === 'credit_sale') debit = t.amount;
+                    if (t.type === 'payment' || t.type === 'receipt') credit = (t.type === 'payment') ? Math.abs(t.amount) : t.amount;
+                    
+                    runningBalanceLBP += (debit - credit);
+                    return `
+                        <tr>
+                            <td class="p-3 whitespace-nowrap">${formatDate(t.createdAt)}</td>
+                            <td class="p-3 whitespace-nowrap text-gray-600">${t.description}</td>
+                            <td class="p-3 whitespace-nowrap text-red-600">${debit > 0 ? formatCurrency(debit, 'LBP') : ''}</td>
+                            <td class="p-3 whitespace-nowrap text-green-600">${credit > 0 ? formatCurrency(credit, 'LBP') : ''}</td>
+                            <td class="p-3 whitespace-nowrap font-bold">${formatCurrency(runningBalanceLBP, 'LBP')}</td>
+                        </tr>`;
+                }).join('');
+                tableBodyLBP.innerHTML += `<tr class="bg-gray-50 font-bold"><td colspan="4" class="p-3 text-right">Final Balance:</td><td class="p-3">${formatCurrency(balanceLBP, 'LBP')}</td></tr>`;
+            }
+
+            toggleModal('view-statement-modal', true);
+        }
+
+        // --- SETTINGS & IMPORT MODULE ---
+        
+        function renderCategoriesList() {
+            const listDiv = document.getElementById('categories-list');
+            if (!listDiv) return;
+            
+            if (!localCategoriesCache.length) {
+                listDiv.innerHTML = '<p class="p-2 text-gray-500">No categories added.</p>';
+                return;
+            }
+            
+            listDiv.innerHTML = localCategoriesCache.map(cat => `
+                <div class="flex justify-between items-center p-2 border-b">
+                    <span>
+                        <strong class="font-semibold">${cat.name}</strong>
+                        <span class="text-sm text-gray-600">(${cat.currency})</span>
+                    </span>
+                    <button class="delete-category-btn text-red-500 hover:text-red-700 font-bold" data-id="${cat.id}">&times;</button>
+                </div>
+            `).join('');
+
+            document.querySelectorAll('.delete-category-btn').forEach(btn => {
+                btn.addEventListener('click', () => deleteCategory(btn.dataset.id));
+            });
+        }
+        
+        async function handleCategorySubmit(e) {
+            e.preventDefault();
+            const form = e.target;
+            const name = form['category-name'].value;
+            const currency = form['category-currency'].value;
+            
+            if (!name || !currency) {
+                showMessage("Please provide a name and currency.", "error");
+                return;
+            }
+            
+            try {
+                await addDoc(categoriesCol, { name: name, currency: currency });
+                showMessage("Category added!", "success");
+                form.reset();
+            } catch (error) {
+                console.error("Error adding category: ", error);
+                showMessage(`Error: ${error.message}`, "error");
+            }
+        }
+        
+        async function handleQuickCategorySubmit(e) {
+            e.preventDefault();
+            const form = e.target;
+            const name = form['quick-category-name'].value;
+            const currency = form['quick-category-currency'].value;
+
+            if (!name || !currency) {
+                showMessage("Please provide a name and currency.", "error");
+                return;
+            }
+            
+            try {
+                const newDocRef = await addDoc(categoriesCol, { name: name, currency: currency });
+                showMessage("Category added!", "success");
+                form.reset();
+                toggleModal('add-category-modal', false);
+
+                // Re-load categories in inventory modal and select the new one
+                loadInventoryCategories();
+                
+                setTimeout(() => {
+                    // Try to find in cache first
+                    const newCategory = localCategoriesCache.find(c => c.name === name);
+                    if(newCategory) {
+                        const categorySelect = document.getElementById('item-category');
+                        categorySelect.value = newCategory.name;
+                        // Manually trigger change event to update currency display
+                        categorySelect.dispatchEvent(new Event('change'));
+                    }
+                }, 500); // Wait for cache to hopefully update
+
+            } catch (error) {
+                console.error("Error adding category: ", error);
+                showMessage(`Error: ${error.message}`, "error");
+            }
+        }
+        
+        async function deleteCategory(id) {
+            if (!confirm("Are you sure you want to delete this category? This cannot be undone.")) return;
+            try {
+                await deleteDoc(doc(categoriesCol, id));
+                showMessage("Category deleted.", "info");
+            } catch (error)
+ {
+                console.error("Error deleting category: ", error);
+                showMessage(`Error: ${error.message}`, "error");
+            }
+        }
+        
+        async function handleSaveSettings(e) {
+            e.preventDefault();
+            const newRate = parseFloat(document.getElementById('exchange-rate').value);
+            if (!newRate || newRate <= 0) {
+                showMessage("Please enter a valid exchange rate.", "error");
+                return;
+            }
+            try {
+                await setDoc(settingsDocRef, { exchangeRate: newRate }, { merge: true });
+                showMessage("Exchange rate saved!", "success");
+            } catch (error) {
+                console.error("Error saving settings: ", error);
+                showMessage(`Error: ${error.message}`, "error");
+            }
+        }
+
+        async function handleCSVImport(e) {
+            e.preventDefault();
+            const fileInput = document.getElementById('csv-file');
+            if (!fileInput.files.length) {
+                showMessage("Please select a CSV file.", "error");
+                return;
+            }
+            const file = fileInput.files[0];
+            const reader = new FileReader();
+            
+            reader.onload = async function(event) {
+                const csvData = event.target.result;
+                const lines = csvData.split('\n');
+                const headers = lines[0].trim().split(',');
+                
+                if (headers.length < 11) {
+                    showMessage("Invalid CSV format. Please check columns.", "error");
+                    return;
+                }
+                
+                const batch = writeBatch(db);
+                let itemCount = 0;
+                
+                for (let i = 1; i < lines.length; i++) {
+                    const line = lines[i].trim();
+                    if (!line) continue;
+                    
+                    const values = line.split(',');
+                    const data = {};
+                    headers.forEach((header, index) => {
+                        data[header.trim()] = values[index] ? values[index].trim() : '';
+                    });
+
+                    try {
+                        const supplierName = data.supplierName;
+                        let supplier = localSuppliersCache.find(s => s.name.toLowerCase() === supplierName.toLowerCase());
+                        if (!supplier && supplierName) {
+                            const supplierData = { name: supplierName, phone: 'N/A', balanceUSD: 0, balanceLBP: 0, createdAt: serverTimestamp() };
+                            const supplierDocRef = await addDoc(suppliersCol, supplierData);
+                            supplier = { id: supplierDocRef.id, ...supplierData };
+                            localSuppliersCache.push(supplier);
+                        }
+
+                        const categoryName = data.category;
+                        let category = localCategoriesCache.find(c => c.name.toLowerCase() === categoryName.toLowerCase());
+                        let currency = 'USD';
+                        
+                        if (category) {
+                            currency = category.currency;
+                        } else if (categoryName) {
+                            const catData = { name: categoryName, currency: 'USD' }; // Default to USD
+                            const catDocRef = await addDoc(categoriesCol, catData);
+                            category = { id: catDocRef.id, ...catData };
+                            localCategoriesCache.push(category);
+                        }
+
+                        const qty = parseInt(data.quantity, 10) || 0;
+                        const cost = parseFloat(data.cost) || 0;
+
+                        const itemData = {
+                            name: data.name,
+                            barcode: data.barcode,
+                            category: categoryName,
+                            currency: currency,
+                            supplier: { id: supplier?.id || null, name: supplier?.name || 'N/A' },
+                            manufacturer: data.manufacturer,
+                            countryOfOrigin: data.countryOfOrigin,
+                            mohCode: data.mohCode,
+                            price: parseFloat(data.price) || 0,
+                            totalStock: qty,
+                            lastCost: cost,
+                            createdAt: serverTimestamp(),
+                            updatedAt: serverTimestamp()
+                        };
+                        
+                        const itemDocRef = doc(collection(db, inventoryCol.path));
+                        batch.set(itemDocRef, itemData);
+
+                        const batchCol = collection(db, `${itemDocRef.path}/batches`);
+                        const firstBatch = {
+                            quantity: qty,
+                            cost: cost,
+                            expiryDate: data.expiryDate, // YYYY-MM-DD
+                            createdAt: serverTimestamp()
+                        };
+                        batch.set(doc(batchCol), firstBatch);
+                        
+                        itemCount++;
+                    } catch (err) {
+                        console.warn("Skipping line:", line, err);
+                    }
+                }
+                
+                try {
+                    await batch.commit();
+                    showMessage(`Successfully imported ${itemCount} items!`, "success");
+                    fileInput.value = '';
+                } catch (error) {
+                    console.error("Error importing CSV: ", error);
+                    showMessage(`Error: ${error.message}`, "error");
+                }
+            };
+            
+            reader.readAsText(file);
+        }
+
+        // --- START THE APP ---
+        document.addEventListener('DOMContentLoaded', initializeAppLogic);
+
+    </script>
+
+</body>
+</html>
